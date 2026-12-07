@@ -2,9 +2,11 @@
 .godot/
 /android/
 *.translation
-export_presets.cfg
 *.tmp
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Dışa aktarım çıktıları
+build/

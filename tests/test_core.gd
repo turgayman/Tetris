@@ -70,7 +70,7 @@ func test_line_clear() -> void:
 			board.set_cell(x, bottom - 1, {"color": Color.BLUE})
 	board.set_cell(5, bottom - 2, {"color": Color.GREEN})
 	var full := board.full_rows()
-	check(full == [bottom] as Array[int], "sadece en alt satır dolu olmalı: %s" % [full])
+	check(full == ([bottom] as Array[int]), "sadece en alt satır dolu olmalı: %s" % [full])
 	board.remove_rows(full)
 	check(board.get_cell(3, bottom) == null, "üst satır aşağı kaymalı (boşluk)")
 	check(board.get_cell(0, bottom)["color"] == Color.BLUE, "üst satır aşağı kaymalı (renk)")
@@ -98,7 +98,7 @@ func test_bag_add_remove() -> void:
 	var only: Array[StringName] = [&"O"]
 	bag.setup(only, 1)
 	check(not bag.remove_card(&"O"), "son kart çıkarılamaz")
-	check(bag.peek(3) == [&"O", &"O", &"O"] as Array[StringName], "tek kartlı deste")
+	check(bag.peek(3) == ([&"O", &"O", &"O"] as Array[StringName]), "tek kartlı deste")
 
 
 func test_scoring() -> void:

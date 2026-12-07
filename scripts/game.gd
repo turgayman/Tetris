@@ -41,6 +41,12 @@ const KEYMAP := {
 	&"restart": [KEY_R],
 }
 
+# --- Dokunmatik ---
+const SWIPE_STEP := 34.0  ## Kaç piksel kaydırma bir kare hareket sayılır
+const TAP_MAX_TIME := 0.25
+const TAP_MAX_MOVE := 18.0
+const FLICK_SPEED := 1400.0  ## Bu hızdan (px/sn) hızlı fırlatma = bırak / tut
+
 ## Tut (hold) özelliği. İleride roguelike'ta açılabilir bir perk olabilir.
 @export var hold_enabled := true
 
@@ -64,10 +70,18 @@ var _clear_timer := 0.0
 var _shake := 0.0
 var _popups: Array = []
 var _font: Font
+var _touch_ui := false
+var _touch_index := -1
+var _touch_start := Vector2.ZERO
+var _touch_start_ms := 0
+var _touch_acc := Vector2.ZERO
+var _touch_vel := Vector2.ZERO
+var _touch_moved := false
 
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
+	_touch_ui = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	_setup_input()
 	new_game()
 
@@ -530,6 +544,11 @@ func _draw_stats() -> void:
 		y += 70
 
 	var help := "←→ hareket   ↑/X döndür   Z ters   ↓ yumuşak   SPACE bırak   P duraklat"
+	if _touch_ui:
+		help = (
+			"Dokun: döndür (sol yarı ters)   Kaydır: hareket   "
+			+ "Aşağı fırlat: bırak   Yukarı fırlat: tut"
+		)
 	_text(help, Vector2(0, 700), 14, COLOR_TEXT_DIM, 1280)
 
 
@@ -550,11 +569,13 @@ func _draw_overlay() -> void:
 	var cy := screen.size.y * 0.5
 	if state == State.PAUSED:
 		_text("DURAKLATILDI", Vector2(0, cy), 40, COLOR_TEXT, screen.size.x, true)
-		_text("Devam için P / ESC", Vector2(0, cy + 40), 18, COLOR_TEXT_DIM, screen.size.x)
+		var resume := "Devam için dokun" if _touch_ui else "Devam için P / ESC"
+		_text(resume, Vector2(0, cy + 40), 18, COLOR_TEXT_DIM, screen.size.x)
 	else:
 		_text("OYUN BİTTİ", Vector2(0, cy - 20), 48, COLOR_FRAME, screen.size.x, true)
 		_text("Skor: %d" % scoring.score, Vector2(0, cy + 25), 26, COLOR_TEXT, screen.size.x)
-		_text("Yeniden başlamak için R", Vector2(0, cy + 65), 18, COLOR_TEXT_DIM, screen.size.x)
+		var again := "Yeniden başlamak için dokun" if _touch_ui else "Yeniden başlamak için R"
+		_text(again, Vector2(0, cy + 65), 18, COLOR_TEXT_DIM, screen.size.x)
 
 
 ## Ortalanmış metin. `outline` true ise okunurluk için koyu kontur çizilir.
@@ -573,6 +594,91 @@ func _cell_to_screen(p: Vector2i) -> Vector2:
 
 func _row_to_screen_y(row: int) -> float:
 	return BOARD_ORIGIN.y + (row - Board.HIDDEN_ROWS) * CELL
+
+
+# =============================================================================
+# Dokunmatik ve sistem olayları
+# =============================================================================
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if state == State.PLAYING:
+			state = State.PAUSED
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# Android geri tuşu: önce duraklat, duraklatılmışken çık.
+		if state == State.PAUSED:
+			get_tree().quit()
+		elif state == State.PLAYING:
+			state = State.PAUSED
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_touch_ui = true
+		_on_touch(event)
+	elif event is InputEventScreenDrag:
+		_on_drag(event)
+
+
+func _on_touch(e: InputEventScreenTouch) -> void:
+	if e.pressed:
+		if _touch_index != -1:
+			return  # Tek parmak yeterli; ikinci parmağı yok say.
+		_touch_index = e.index
+		_touch_start = e.position
+		_touch_start_ms = Time.get_ticks_msec()
+		_touch_acc = Vector2.ZERO
+		_touch_vel = Vector2.ZERO
+		_touch_moved = false
+		return
+	if e.index == _touch_index:
+		_touch_index = -1
+		_on_touch_released(e)
+
+
+func _on_touch_released(e: InputEventScreenTouch) -> void:
+	var total := e.position - _touch_start
+	var held := (Time.get_ticks_msec() - _touch_start_ms) / 1000.0
+	var is_tap := not _touch_moved and total.length() < TAP_MAX_MOVE and held < TAP_MAX_TIME
+	match state:
+		State.GAME_OVER:
+			if is_tap:
+				new_game()
+			return
+		State.PAUSED:
+			if is_tap:
+				state = State.PLAYING
+			return
+		State.CLEARING:
+			return
+	if piece == null:
+		return
+	if is_tap:
+		var right_half := e.position.x >= get_viewport_rect().size.x * 0.5
+		_try_rotate(1 if right_half else -1)
+	elif _touch_vel.y > FLICK_SPEED and total.y > absf(total.x) * 1.5:
+		_hard_drop()
+	elif _touch_vel.y < -FLICK_SPEED and -total.y > absf(total.x) * 1.5:
+		_try_hold()
+
+
+func _on_drag(e: InputEventScreenDrag) -> void:
+	if e.index != _touch_index or state != State.PLAYING or piece == null:
+		return
+	_touch_vel = e.velocity
+	_touch_acc += e.relative
+	while absf(_touch_acc.x) >= SWIPE_STEP:
+		var dir := 1 if _touch_acc.x > 0.0 else -1
+		_try_move(Vector2i(dir, 0))
+		_touch_acc.x -= dir * SWIPE_STEP
+		_touch_moved = true
+	while _touch_acc.y >= SWIPE_STEP:
+		if _try_move(Vector2i.DOWN, false):
+			scoring.add_soft_drop(1)
+		_touch_acc.y -= SWIPE_STEP
+		_touch_moved = true
+	# Yukarı sürüklemeyi biriktirme; sadece fırlatma hızına bakıyoruz.
+	_touch_acc.y = maxf(_touch_acc.y, 0.0)
 
 
 # =============================================================================
