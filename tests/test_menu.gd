@@ -35,13 +35,20 @@ func _initialize() -> void:
 	check(menu._pages["howto"].visible, "nasıl oynanır sayfası")
 	menu.show_page("main")
 
-	var play := _find_button(menu._pages["main"], "OYNA")
-	check(play != null, "OYNA düğmesi olmalı")
+	var music_button := _find_button(menu._pages["settings"], "Müzik")
+	check(music_button != null, "müzik düğmesi olmalı")
+	check(_find_button(menu._pages["settings"], "Ses efektleri") != null, "ses düğmesi olmalı")
+	check(_find_button(menu._pages["main"], "MACERA") != null
+			or _find_button(menu._pages["main"], "YENİ MACERA") != null, "MACERA düğmesi olmalı")
+
+	var play := _find_button(menu._pages["main"], "KLASİK MOD")
+	check(play != null, "KLASİK MOD düğmesi olmalı")
 	play.pressed.emit()
 	await process_frame
 	await process_frame
 	check(current_scene != null and current_scene.scene_file_path == "res://scenes/game.tscn",
-			"OYNA oyun sahnesini açmalı")
+			"KLASİK MOD oyun sahnesini açmalı")
+	check(root.get_node("Run").mode == "classic", "klasik mod seçilmeli")
 
 	print("\n%d kontrol, %d hata" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)

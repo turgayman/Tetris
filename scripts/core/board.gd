@@ -87,6 +87,29 @@ func remove_rows(rows: Array[int]) -> void:
 		_rows.push_front(_empty_row())
 
 
+## En alta yeni bir satır ekler, her şeyi bir yukarı iter. En üst satır doluysa
+## (taşma) true döner. `row` WIDTH uzunluğunda hücre dizisi olmalı.
+func push_bottom_row(row: Array) -> bool:
+	var overflow := false
+	for cell in _rows[0]:
+		if cell != null:
+			overflow = true
+			break
+	_rows.remove_at(0)
+	_rows.append(row.duplicate(true))
+	return overflow
+
+
+## Etiketi verilen türde olmayan dolu hücre sayısı (duvarları saymamak için).
+func count_cells_except(tag: StringName) -> int:
+	var n := 0
+	for row in _rows:
+		for cell in row:
+			if cell != null and not (cell.get("tags", []) as Array).has(tag):
+				n += 1
+	return n
+
+
 func is_empty() -> bool:
 	for row in _rows:
 		for cell in row:

@@ -121,16 +121,16 @@ func test_flick_up_holds() -> void:
 func test_game_over_panel() -> void:
 	fresh()
 	game._game_over()
-	var overlay: GameOverlay = game._overlay
+	var overlay: CanvasLayer = game._overlay
 	check(overlay.is_open(), "oyun bitince panel açılmalı")
 	check(not game._controls.visible, "panel açıkken ekran düğmeleri gizlenmeli")
 	check(not overlay.is_ready_for_input(), "panel ilk anda kilitli olmalı (yanlış basış koruması)")
 	touch(board_center, true)
 	touch(board_center, false)
 	check(game.state == game.State.GAME_OVER, "tahtaya dokunmak yeniden başlatmamalı")
-	await create_timer(GameOverlay.INPUT_GUARD + 0.1).timeout
+	await create_timer(game._overlay.INPUT_GUARD + 0.1).timeout
 	check(overlay.is_ready_for_input(), "kilit süresi sonra kalkmalı")
-	overlay._restart.pressed.emit()
+	overlay.button("TEKRAR OYNA").pressed.emit()
 	check(game.state == game.State.PLAYING and game.piece != null, "TEKRAR OYNA yeniden başlatmalı")
 	check(not overlay.is_open() and game._controls.visible, "yeni oyunda panel kapanmalı")
 
@@ -142,7 +142,7 @@ func test_pause_panel() -> void:
 	touch(board_center, true)
 	touch(board_center, false)
 	check(game.state == game.State.PAUSED, "duraklatılmışken tahtaya dokunmak devam ettirmemeli")
-	game._overlay._resume.pressed.emit()
+	game._overlay.button("DEVAM").pressed.emit()
 	check(game.state == game.State.PLAYING and not game._overlay.is_open(), "DEVAM oyunu sürdürmeli")
 
 

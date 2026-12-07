@@ -10,6 +10,11 @@ var games_played := 0
 var ghost_enabled := true
 var shake_enabled := true
 var vibration_enabled := true
+var music_enabled := true
+var sfx_enabled := true
+var best_floor := 0
+var runs_won := 0
+var runs_played := 0
 
 
 func _ready() -> void:
@@ -25,6 +30,11 @@ func load_data() -> void:
 	ghost_enabled = cfg.get_value("settings", "ghost", true)
 	shake_enabled = cfg.get_value("settings", "shake", true)
 	vibration_enabled = cfg.get_value("settings", "vibration", true)
+	music_enabled = cfg.get_value("settings", "music", true)
+	sfx_enabled = cfg.get_value("settings", "sfx", true)
+	best_floor = cfg.get_value("stats", "best_floor", 0)
+	runs_won = cfg.get_value("stats", "runs_won", 0)
+	runs_played = cfg.get_value("stats", "runs_played", 0)
 
 
 func save_data() -> void:
@@ -34,6 +44,11 @@ func save_data() -> void:
 	cfg.set_value("settings", "ghost", ghost_enabled)
 	cfg.set_value("settings", "shake", shake_enabled)
 	cfg.set_value("settings", "vibration", vibration_enabled)
+	cfg.set_value("settings", "music", music_enabled)
+	cfg.set_value("settings", "sfx", sfx_enabled)
+	cfg.set_value("stats", "best_floor", best_floor)
+	cfg.set_value("stats", "runs_won", runs_won)
+	cfg.set_value("stats", "runs_played", runs_played)
 	cfg.save(PATH)
 
 
@@ -47,8 +62,19 @@ func submit_score(score: int) -> bool:
 	return record
 
 
+## Macera bitince çağrılır (Run autoload'u tarafından).
+func record_run(reached_floor: int, won: bool) -> void:
+	runs_played += 1
+	best_floor = maxi(best_floor, reached_floor)
+	if won:
+		runs_won += 1
+	save_data()
+
+
 func reset_best() -> void:
 	best_score = 0
+	best_floor = 0
+	runs_won = 0
 	save_data()
 
 

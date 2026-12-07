@@ -1,14 +1,18 @@
 extends Control
-## Ana menü: Oyna, Nasıl Oynanır, Ayarlar, Çıkış.
+## Ana menü: Devam, Macera, Klasik, Nasıl Oynanır, Ayarlar, Çıkış.
 ## Tüm arayüz koddan kuruluyor; görünüm `UiTheme`'den geliyor.
 
 const GAME_SCENE := "res://scenes/game.tscn"
+const MAP_SCENE := "res://scenes/map.tscn"
 
 var _pages: Dictionary = {}  # ad -> Control
 var _current := ""
 var _best_label: Label
 var _reset_button: Button
 var _reset_armed := false
+var _new_run_armed := false
+var _continue_button: Button
+var _run_button: Button
 
 
 func _ready() -> void:
@@ -21,6 +25,7 @@ func _ready() -> void:
 	_build_howto()
 	_build_settings()
 	show_page("main")
+	Audio.play_music(&"menu")
 
 
 func _notification(what: int) -> void:
@@ -40,6 +45,7 @@ func show_page(page_name: String) -> void:
 	for key in _pages:
 		_pages[key].visible = key == page_name
 	_reset_armed = false
+	_new_run_armed = false
 	_refresh()
 	# Klavye/gamepad ile gezinebilmek için ilk düğmeye odaklan (telefonda gerek yok).
 	if not OS.has_feature("mobile"):
@@ -67,15 +73,23 @@ func _build_main() -> void:
 	box.add_child(title2)
 	box.add_child(UiTheme.make_label("roguelike blok bulmaca", 24, UiTheme.TEXT_DIM))
 	box.add_child(_spacer(0.25))
-	_best_label = UiTheme.make_label("", 28, UiTheme.GOLD.lightened(0.2), 6)
+	_best_label = UiTheme.make_label("", 24, UiTheme.GOLD.lightened(0.2), 6)
 	box.add_child(_best_label)
-	box.add_child(_spacer(0.5))
+	box.add_child(_spacer(0.4))
 
-	var play := UiTheme.make_primary_button("OYNA")
-	play.custom_minimum_size.y = 110
-	play.add_theme_font_size_override("font_size", 40)
-	play.pressed.connect(_on_play)
-	box.add_child(play)
+	_continue_button = UiTheme.make_primary_button("")
+	_continue_button.custom_minimum_size.y = 104
+	_continue_button.add_theme_font_size_override("font_size", 34)
+	_continue_button.pressed.connect(_on_continue)
+	box.add_child(_continue_button)
+	_run_button = UiTheme.make_primary_button("MACERA")
+	_run_button.custom_minimum_size.y = 104
+	_run_button.add_theme_font_size_override("font_size", 38)
+	_run_button.pressed.connect(_on_new_run)
+	box.add_child(_run_button)
+	var classic := UiTheme.make_button("KLASİK MOD")
+	classic.pressed.connect(_on_classic)
+	box.add_child(classic)
 	box.add_child(_nav_button("NASIL OYNANIR", "howto"))
 	box.add_child(_nav_button("AYARLAR", "settings"))
 	if not OS.has_feature("web"):
@@ -90,34 +104,53 @@ func _build_main() -> void:
 func _build_howto() -> void:
 	var box := _page("howto")
 	box.add_child(UiTheme.make_label("NASIL OYNANIR", 48, UiTheme.GOLD, 10))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
 	var text := Label.new()
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(600, 0)
-	text.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	text.add_theme_font_size_override("font_size", 23)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_font_size_override("font_size", 22)
 	text.text = "\n".join([
-		"Düşen parçaları yerleştirip yatay satırları tamamla. Dolan satır silinir ve puan "
-		+ "kazanırsın. Parçalar yukarı taşarsa oyun biter.",
+		"MACERA",
+		"Altı kat var, her katta üç bölüm: Küçük, Büyük ve Patron. Her bölümde süre "
+		+ "dolmadan HEDEF puana ulaş. Ulaşamazsan ya da tahta taşarsa macera biter.",
 		"",
-		"PUAN  (× seviye)",
-		"  1 satır 100  ·  2 satır 300  ·  3 satır 500  ·  4 satır 800",
-		"  Art arda satır silmek kombo bonusu verir.",
-		"  Her 10 satırda seviye ve hız artar.",
+		"DESTE",
+		"Parçalar senin destenden karıştırılarak gelir. Dükkândan yeni kartlar al "
+		+ "(mini parçalar, BOMBA, altın/kristal/cam kaplamalı parçalar) ya da istemediğin "
+		+ "kartları sil.",
+		"",
+		"PUAN = ÇİP × ÇARPAN",
+		"Silinen satırlar çip verir (1: 100 · 2: 300 · 3: 500 · 4: 800, art arda "
+		+ "silmek kombo). Tılsımlar ve kaplamalar çipi ve çarpanı büyütür.",
+		"  Altın blok: silinince +1 altın",
+		"  Kristal blok: +0,5 çarpan",
+		"  Cam blok: +50 çip",
+		"  Bomba: konduğu yerde 3×3 alanı patlatır",
+		"",
+		"ALTIN VE DÜKKÂN",
+		"Bölüm sonunda ödül, kalan süre ve faiz (her 5 altına +1) kazanırsın. "
+		+ "Dükkânda en fazla 5 tılsım taşıyabilir, istemediğini satabilirsin.",
+		"",
+		"PATRONLAR",
+		"Her katın sonunda kuralları bozan bir patron var: taş duvarlar, yükselen "
+		+ "zemin, sis, kilitli tutma, daralan tahta...",
+		"",
+		"KLASİK MOD",
+		"Hedef ve dükkân olmadan sonsuz oyun: her 10 satırda hız artar.",
 		"",
 		"DÜĞMELER",
 		"  Sol / sağ oklar: hareket (basılı tut: kayar)",
 		"  Geniş aşağı ok: yavaş indir",
 		"  Dönen oklar: iki yöne döndür",
-		"  TUT: parçayı sonraya sakla",
-		"  BIRAK: parçayı anında yere bırak",
+		"  TUT: parçayı sonraya sakla  ·  BIRAK: anında yere bırak",
 		"",
 		"KLAVYE",
 		"  Oklar · Z/X döndür · Space bırak · C tut · P duraklat",
-		"",
-		"Yakında: kendi parça desteni kurduğun bölümler, dükkân ve perk'ler!",
 	])
-	box.add_child(text)
-	box.add_child(_spacer(0.2))
+	scroll.add_child(text)
 	box.add_child(_nav_button("GERİ", "main"))
 
 
@@ -125,6 +158,8 @@ func _build_settings() -> void:
 	var box := _page("settings")
 	box.add_child(UiTheme.make_label("AYARLAR", 48, UiTheme.GOLD, 10))
 	box.add_child(_spacer(0.2))
+	box.add_child(_toggle_button("Müzik", "music_enabled"))
+	box.add_child(_toggle_button("Ses efektleri", "sfx_enabled"))
 	box.add_child(_toggle_button("Hayalet parça", "ghost_enabled"))
 	box.add_child(_toggle_button("Ekran sarsıntısı", "shake_enabled"))
 	box.add_child(_toggle_button("Titreşim", "vibration_enabled"))
@@ -139,30 +174,64 @@ func _build_settings() -> void:
 # Olaylar
 # =============================================================================
 
-func _on_play() -> void:
+func _on_continue() -> void:
+	Audio.play(&"click")
+	Run.continue_run()
+	get_tree().change_scene_to_file(MAP_SCENE)
+
+
+func _on_new_run() -> void:
+	Audio.play(&"click")
+	# Kayıtlı bir macera varsa üzerine yazmadan önce onay iste.
+	if Run.has_saved_run() and not _new_run_armed:
+		_new_run_armed = true
+		_refresh()
+		return
+	Run.start_new_run()
+	get_tree().change_scene_to_file(MAP_SCENE)
+
+
+func _on_classic() -> void:
+	Audio.play(&"click")
+	Run.start_classic()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
 func _on_reset_best() -> void:
+	Audio.play(&"click")
 	# Yanlışlıkla silinmesin: ilk basış onay ister.
 	if not _reset_armed:
 		_reset_armed = true
 	else:
 		SaveData.reset_best()
 		_reset_armed = false
+	_new_run_armed = false
 	_refresh()
 
 
 func _refresh() -> void:
+	var stats: PackedStringArray = []
+	if SaveData.best_floor > 0:
+		stats.append("En iyi kat: %d/%d" % [mini(SaveData.best_floor, Run.FLOORS), Run.FLOORS])
+	if SaveData.runs_won > 0:
+		stats.append("Zafer: %d" % SaveData.runs_won)
 	if SaveData.best_score > 0:
-		_best_label.text = "EN İYİ SKOR: %d" % SaveData.best_score
+		stats.append("Klasik rekor: %d" % SaveData.best_score)
+	_best_label.text = "  ·  ".join(stats)
+	var saved := Run.has_saved_run()
+	_continue_button.visible = saved
+	if saved:
+		_continue_button.text = "DEVAM ET  (Kat %d)" % Run.floor_num
+	if _new_run_armed:
+		_run_button.text = "Eskisi silinsin mi? Tekrar bas"
 	else:
-		_best_label.text = ""
+		_run_button.text = "YENİ MACERA" if saved else "MACERA"
 	if _reset_armed:
 		_reset_button.text = "Emin misin? Tekrar bas"
 	else:
-		_reset_button.text = "Rekoru sıfırla"
-	_reset_button.disabled = SaveData.best_score == 0 and not _reset_armed
+		_reset_button.text = "Rekorları sıfırla"
+	var has_record := SaveData.best_score > 0 or SaveData.best_floor > 0
+	_reset_button.disabled = not has_record and not _reset_armed
 
 
 # =============================================================================
@@ -188,7 +257,10 @@ func _page(page_name: String) -> VBoxContainer:
 
 func _nav_button(text: String, target: String) -> Button:
 	var b := UiTheme.make_button(text)
-	b.pressed.connect(show_page.bind(target))
+	b.pressed.connect(func() -> void:
+		Audio.play(&"click")
+		show_page(target)
+	)
 	return b
 
 
@@ -201,6 +273,8 @@ func _toggle_button(label: String, setting: String) -> Button:
 	b.pressed.connect(func() -> void:
 		SaveData.set(setting, not SaveData.get(setting))
 		SaveData.save_data()
+		Audio.refresh()
+		Audio.play(&"click")
 		update.call()
 	)
 	return b

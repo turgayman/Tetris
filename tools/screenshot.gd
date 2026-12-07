@@ -31,7 +31,7 @@ func _initialize() -> void:
 	_setup(game, scenario)
 	if scenario in ["pause", "gameover"]:
 		# Panel düğmelerinin kilidi açılsın.
-		await create_timer(GameOverlay.INPUT_GUARD + 0.1).timeout
+		await create_timer(game._overlay.INPUT_GUARD + 0.1).timeout
 	for _i in range(5):
 		game.queue_redraw()
 		await process_frame
@@ -89,15 +89,13 @@ func _setup(game: Node2D, scenario: String) -> void:
 			game._clearing_rows = rows
 			game._clear_timer = 0.18
 			var center := Vector2(game._board_rect.get_center().x, game._row_to_screen_y(20))
-			game._add_popup("DÖRTLÜ!  +3200", center, Color("c9a227"), 34)
-			game._add_popup("Kombo x3", center + Vector2(0, 30), Color("81b29a"), 18)
-			for p in game._popups:
+			game._view.add_popup("DÖRTLÜ!  +3200", center, Color("c9a227"), 34)
+			game._view.add_popup("Kombo x3", center + Vector2(0, 30), Color("81b29a"), 18)
+			for p in game._view._popups:
 				p["t"] = 0.8
 		"pause":
 			game.piece = ActivePiece.new(PieceLibrary.get_def(&"T"), Vector2i(3, 7))
 			game._pause()
 		"gameover":
 			game.piece = null
-			game.state = game.State.GAME_OVER
-			game._overlay.show_game_over(12450, 12450, true)
-			game._update_controls_visibility()
+			game._game_over()

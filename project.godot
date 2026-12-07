@@ -21,6 +21,8 @@ config/quit_on_go_back=false
 [autoload]
 
 SaveData="*res://scripts/autoload/save_data.gd"
+Run="*res://scripts/autoload/run_state.gd"
+Audio="*res://scripts/autoload/audio.gd"
 
 [display]
 
