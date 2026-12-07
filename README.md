@@ -6,11 +6,9 @@ Klasik "satır tamamla" mekaniğinin üstüne bir deste/roguelike katmanı kuruy
 düşen parçalar senin **desten**; bölüm aralarında dükkândan parça ve perk alıp
 desteni ve kurallarını değiştiriyorsun.
 
-![Oynanış](docs/gameplay.png)
-
-| Satır silme | Oyun bitti |
-| --- | --- |
-| ![Satır silme](docs/clear.png) | ![Oyun bitti](docs/gameover.png) |
+| Oynanış | Satır silme | Oyun bitti |
+| --- | --- | --- |
+| ![Oynanış](docs/gameplay.png) | ![Satır silme](docs/clear.png) | ![Oyun bitti](docs/gameover.png) |
 
 ## Çalıştırma
 
@@ -30,16 +28,20 @@ desteni ve kurallarını değiştiriyorsun.
 | P / Esc | Duraklat |
 | R | Yeniden başla |
 
-**Telefonda (dokunmatik):**
+**Telefonda:** oyun dikey açılır, ekranın altında düğmeler var.
 
-| Hareket | Eylem |
+| Düğme | Eylem |
 | --- | --- |
-| Kısa dokunma | Döndür (ekranın sağ yarısı saat yönü, sol yarısı ters) |
-| Sağa / sola kaydır | Hareket (her ~34 px bir kare) |
-| Aşağı yavaş sürükle | Yumuşak düşürme |
-| Aşağı hızlı fırlat | Sert düşürme |
-| Yukarı hızlı fırlat | Parçayı tut |
-| Geri tuşu | Duraklat (duraklatılmışken: çık) |
+| ◀ ▶ | Sola / sağa (basılı tutunca kayar; parmağı kaydırarak yön değiştirilebilir) |
+| ▼ (geniş) | Yumuşak düşürme |
+| ↺ ↻ | Ters / saat yönünde döndür |
+| TUT | Parçayı tut |
+| BIRAK | Sert düşürme |
+| ❚❚ | Duraklat |
+
+Birden fazla düğmeye aynı anda basılabilir. Ayrıca tahtanın üstünde kısa dokunma
+döndürür, kaydırma hareket ettirir, aşağı fırlatma bırakır, yukarı fırlatma tutar.
+Android geri tuşu duraklatır.
 
 ## Android APK
 
@@ -63,14 +65,15 @@ godot --headless --script res://tests/test_touch.gd
 Ekran görüntüsü almak için (Linux'ta ekransız ortamda `xvfb-run` ile):
 
 ```bash
-godot --script res://tools/screenshot.gd -- docs/gameplay.png gameplay   # gameplay | clear | gameover
+godot --resolution 720x1280 --script res://tools/screenshot.gd -- docs/gameplay.png gameplay --touch
 ```
 
 ## Klasör yapısı
 
 ```
 scenes/main.tscn          Ana sahne
-scripts/game.gd           Oyun döngüsü, giriş, çizim
+scripts/game.gd           Oyun döngüsü, giriş, yerleşim, çizim
+scripts/ui/touch_controls.gd  Ekran düğmeleri (TouchScreenButton)
 scripts/core/             Saf oyun mantığı (sahneden bağımsız, test edilebilir)
   board.gd                Tahta, çarpışma, satır silme
   piece_def.gd            Parça tanımı (Resource)
@@ -87,7 +90,7 @@ tools/screenshot.gd       Ekran görüntüsü aracı
 
 - [x] **1. Adım — Temel sistem:** tahta, düşme, döndürme + duvar tekmesi, satır
       silme, puan/kombo/seviye, tut, sıradaki 3 parça, hayalet parça, kilit
-      gecikmesi, efektler, dokunmatik kontroller, Android APK
+      gecikmesi, efektler, dikey ekran + dokunmatik düğmeler, Android APK
 - [ ] **2. Adım — Bölüm sistemi:** hedef puan + süre, kazanma/kaybetme ekranı, para
 - [ ] **3. Adım — Dükkân ve perk'ler:** `Resource` tabanlı perk sistemi, deste
       düzenleme, özel parçalar (altın, cam, bomba)

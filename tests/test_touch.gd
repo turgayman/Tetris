@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --headless --script res://tests/test_touch.gd
 
 var game: Node2D
+var board_center := Vector2.ZERO
 var _failures := 0
 var _checks := 0
 
@@ -12,6 +13,9 @@ func _initialize() -> void:
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)  # Yer çekimi testleri bozmasın.
+	game._touch_ui = true
+	game._layout()
+	board_center = game._board_rect.get_center()
 
 	test_tap_rotates()
 	test_drag_moves()
@@ -19,6 +23,8 @@ func _initialize() -> void:
 	test_flick_down_hard_drops()
 	test_flick_up_holds()
 	test_tap_restarts_after_game_over()
+	await test_buttons_trigger_actions()
+	await test_button_press_does_not_rotate()
 	print("\n%d kontrol, %d hata" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -57,18 +63,20 @@ func fresh() -> void:
 
 func test_tap_rotates() -> void:
 	fresh()
-	touch(Vector2(1000, 300), true)
-	touch(Vector2(1000, 300), false)
+	var right := board_center + Vector2(80, -200)
+	var left := board_center + Vector2(-80, -200)
+	touch(right, true)
+	touch(right, false)
 	check(game.piece.rotation_state == 1, "sağ yarıya dokunma saat yönünde döndürmeli")
-	touch(Vector2(200, 300), true)
-	touch(Vector2(200, 300), false)
+	touch(left, true)
+	touch(left, false)
 	check(game.piece.rotation_state == 0, "sol yarıya dokunma ters döndürmeli")
 
 
 func test_drag_moves() -> void:
 	fresh()
 	var x0: int = game.piece.position.x
-	var start := Vector2(640, 300)
+	var start := board_center
 	touch(start, true)
 	drag(start, start + Vector2(3 * 34 + 5, 0), 6, Vector2(200, 0))
 	touch(start + Vector2(3 * 34 + 5, 0), false)
@@ -81,7 +89,7 @@ func test_drag_down_soft_drops() -> void:
 	fresh()
 	var y0: int = game.piece.position.y
 	var score0: int = game.scoring.score
-	var start := Vector2(640, 200)
+	var start := board_center + Vector2(0, -200)
 	touch(start, true)
 	drag(start, start + Vector2(0, 2 * 34 + 5), 4, Vector2(0, 300))
 	touch(start + Vector2(0, 2 * 34 + 5), false)
@@ -92,7 +100,7 @@ func test_drag_down_soft_drops() -> void:
 
 func test_flick_down_hard_drops() -> void:
 	fresh()
-	var start := Vector2(640, 200)
+	var start := board_center + Vector2(0, -200)
 	touch(start, true)
 	drag(start, start + Vector2(0, 120), 3, Vector2(0, 3000))
 	touch(start + Vector2(0, 120), false)
@@ -102,7 +110,7 @@ func test_flick_down_hard_drops() -> void:
 func test_flick_up_holds() -> void:
 	fresh()
 	var id: StringName = game.piece.def.id
-	var start := Vector2(640, 400)
+	var start := board_center
 	touch(start, true)
 	drag(start, start + Vector2(0, -120), 3, Vector2(0, -3000))
 	touch(start + Vector2(0, -120), false)
@@ -112,6 +120,62 @@ func test_flick_up_holds() -> void:
 func test_tap_restarts_after_game_over() -> void:
 	fresh()
 	game._game_over()
-	touch(Vector2(640, 360), true)
-	touch(Vector2(640, 360), false)
+	touch(board_center, true)
+	touch(board_center, false)
+	check(game.state == game.State.GAME_OVER, "oyun biter bitmez dokunma yeniden başlatmamalı")
+	game._game_over_ms -= 1000
+	touch(board_center, true)
+	touch(board_center, false)
 	check(game.state == game.State.PLAYING and game.piece != null, "dokunma yeniden başlatmalı")
+
+
+## Olayı gerçek bir dokunma gibi tüm düğümlere (TouchScreenButton dahil) gönderir.
+func push_touch(pos: Vector2, pressed: bool, index := 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	# push_input pencere koordinatı bekler; ölçekleme (stretch) dönüşümünü uygula.
+	e.position = root.get_final_transform() * pos
+	e.pressed = pressed
+	root.push_input(e)
+
+
+func button_center(action: StringName) -> Vector2:
+	for b in game._controls._buttons:
+		if b["action"] == action:
+			return (b["rect"] as Rect2).get_center()
+	return Vector2(-1, -1)
+
+
+func test_buttons_trigger_actions() -> void:
+	fresh()
+	for action: StringName in [&"move_left", &"move_right", &"soft_drop", &"rotate_cw",
+			&"rotate_ccw", &"hold", &"hard_drop", &"pause"]:
+		var c := button_center(action)
+		check(c.x >= 0, "%s düğmesi olmalı" % action)
+		check(game._controls.action_at(c) == action, "%s düğmesi doğru yerde" % action)
+		push_touch(c, true)
+		await process_frame
+		check(Input.is_action_pressed(action), "%s düğmesi eylemi basmalı" % action)
+		push_touch(c, false)
+		await process_frame
+		check(not Input.is_action_pressed(action), "%s bırakınca eylem kalkmalı" % action)
+	# Çoklu dokunma: sola basılıyken döndürme düğmesi de çalışmalı.
+	push_touch(button_center(&"move_left"), true, 0)
+	push_touch(button_center(&"rotate_cw"), true, 1)
+	await process_frame
+	check(Input.is_action_pressed(&"move_left") and Input.is_action_pressed(&"rotate_cw"),
+			"iki düğme aynı anda basılabilmeli")
+	push_touch(button_center(&"move_left"), false, 0)
+	push_touch(button_center(&"rotate_cw"), false, 1)
+	await process_frame
+
+
+func test_button_press_does_not_rotate() -> void:
+	fresh()
+	var x0: int = game.piece.position.x
+	var c := button_center(&"hard_drop")
+	push_touch(c, true)
+	push_touch(c, false)
+	await process_frame
+	check(game.piece.rotation_state == 0, "düğmeye basmak dokunma-döndürme yapmamalı")
+	check(game.piece.position.x == x0, "düğmeye basmak kaydırma yapmamalı")

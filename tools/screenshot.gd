@@ -1,7 +1,7 @@
 extends SceneTree
 ## Oyunu belirli bir sahneye kurup ekran görüntüsü alır.
 ## Kullanım (ekranlı bir ortamda, ya da Linux'ta xvfb-run ile):
-##   godot --script res://tools/screenshot.gd -- <çıktı.png> <gameplay|clear|gameover>
+##   godot --script res://tools/screenshot.gd -- <çıktı.png> <gameplay|clear|gameover> [--touch]
 
 
 func _initialize() -> void:
@@ -13,6 +13,9 @@ func _initialize() -> void:
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)
+	if "--touch" in args or OS.get_environment("SHOT_TOUCH") == "1":
+		game._touch_ui = true
+	game._layout()
 	_setup(game, scenario)
 	for _i in range(5):
 		game.queue_redraw()
@@ -66,7 +69,7 @@ func _setup(game: Node2D, scenario: String) -> void:
 			game.state = game.State.CLEARING
 			game._clearing_rows = rows
 			game._clear_timer = 0.18
-			var center := Vector2(640, game._row_to_screen_y(20))
+			var center := Vector2(game._board_rect.get_center().x, game._row_to_screen_y(20))
 			game._add_popup("DÖRTLÜ!  +3200", center, Color("c9a227"), 34)
 			game._add_popup("Kombo x3", center + Vector2(0, 30), Color("81b29a"), 18)
 			for p in game._popups:
