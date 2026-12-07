@@ -2,15 +2,23 @@ extends SceneTree
 ## Oyunu belirli bir sahneye kurup ekran görüntüsü alır.
 ## Kullanım (ekranlı bir ortamda, ya da Linux'ta xvfb-run ile):
 ##   godot --script res://tools/screenshot.gd -- <çıktı.png> <sahne> [--touch]
-## Sahneler: gameplay, clear, pause, gameover (oyun); menu, howto, settings (menü)
+## Sahneler: gameplay, clear, pause, gameover (klasik oyun); menu, howto, settings (menü);
+##   map, shop (macera ekranları); run, runclear, boss, roundwon (macera bölümü)
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0] if args.size() > 0 else "user://shot.png"
 	var scenario: String = args[1] if args.size() > 1 else "gameplay"
+	await process_frame  # Autoload'lar (Run kaydı yükler) önce hazır olsun.
 
 	if scenario in ["menu", "howto", "settings"]:
+		# Testlerden kalan istatistikler görünmesin (kaydedilmez).
+		var save: Node = root.get_node("SaveData")
+		save.best_floor = 0
+		save.runs_won = 0
+		save.best_score = 0
+		root.get_node("Run").active = false
 		var menu: Control = load("res://scenes/menu.tscn").instantiate()
 		root.add_child(menu)
 		await process_frame
@@ -21,6 +29,24 @@ func _initialize() -> void:
 		_save(out)
 		return
 
+	var run: Node = root.get_node("Run")
+	if scenario in ["map", "shop"]:
+		_setup_run_state(run)
+		var screen: Control = load("res://scenes/%s.tscn" % scenario).instantiate()
+		root.add_child(screen)
+		for _i in range(30):
+			await process_frame
+		_save(out)
+		return
+
+	var run_scenario: bool = scenario in ["run", "runclear", "boss", "roundwon"]
+	if run_scenario:
+		_setup_run_state(run)
+		if scenario == "boss":
+			run.round_idx = 2
+			run.bosses[run.floor_num - 1] = &"tas_duvar"
+	else:
+		run.start_classic()
 	var game: Node2D = load("res://scenes/game.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
@@ -28,12 +54,15 @@ func _initialize() -> void:
 	if "--touch" in args or OS.get_environment("SHOT_TOUCH") == "1":
 		game._touch_ui = true
 	game._layout()
-	_setup(game, scenario)
-	if scenario in ["pause", "gameover"]:
+	if run_scenario:
+		_setup_run(game, scenario)
+	else:
+		_setup(game, scenario)
+	if scenario in ["pause", "gameover", "roundwon"]:
 		# Panel düğmelerinin kilidi açılsın.
 		await create_timer(game._overlay.INPUT_GUARD + 0.1).timeout
 	for _i in range(5):
-		game.queue_redraw()
+		game._view.queue_redraw()
 		await process_frame
 	_save(out)
 
@@ -99,3 +128,74 @@ func _setup(game: Node2D, scenario: String) -> void:
 		"gameover":
 			game.piece = null
 			game._game_over()
+
+
+## Örnek bir macera: 2. kat, birkaç tılsım, büyümüş bir deste.
+func _setup_run_state(run: Node) -> void:
+	run.start_new_run(2026)
+	run.floor_num = 2
+	run.round_idx = 1
+	run.money = 14
+	run.perks.assign([&"midas", &"dortlu", &"zincir", &"billur"])
+	run.deck.append_array([&"T+gold", &"BOMB", &"L+crystal", &"S+glass", &"I3"])
+
+
+func _cell(id: StringName) -> Dictionary:
+	var def := PieceLibrary.get_def(id)
+	return {"color": def.color, "piece": id, "tags": def.tags.duplicate()}
+
+
+func _setup_run(game: Node2D, scenario: String) -> void:
+	var board: Board = game.board
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var ids: Array[StringName] = [&"I", &"O", &"T", &"S", &"Z", &"J", &"L", &"T+gold",
+		&"L+crystal", &"S+glass"]
+	if scenario != "boss":
+		board.reset()
+	var heights := [5, 6, 6, 4, 3, 5, 7, 6, 2, 4]
+	var base := Board.HEIGHT - (4 if scenario == "boss" else 0)
+	for x in range(Board.WIDTH):
+		for h in range(heights[x] - (2 if scenario == "boss" else 0)):
+			var y := base - 1 - h
+			board.set_cell(x, y, _cell(ids[rng.randi_range(0, ids.size() - 1)]))
+	for h in range(3):
+		board.set_cell(8, base - 1 - h, null)
+	for y in range(base - 3, base):
+		for x in range(Board.WIDTH):
+			if x != 8 and board.get_cell(x, y) == null:
+				board.set_cell(x, y, _cell(&"J"))
+	game.scoring.score = 860 if scenario != "boss" else 1320
+	game.time_left = 47.3
+	game.time_elapsed = game.time_total - game.time_left
+	game.hold_id = &"BOMB"
+	match scenario:
+		"run", "boss":
+			game.piece = ActivePiece.new(PieceLibrary.get_def(&"T+gold"), Vector2i(3, 6))
+			game.piece.rotation_state = 2
+		"runclear":
+			var rows: Array[int] = [19, 20, 21]
+			for y in rows:
+				for x in range(Board.WIDTH):
+					if board.get_cell(x, y) == null:
+						board.set_cell(x, y, _cell(&"I"))
+			game.piece = null
+			game.state = game.State.CLEARING
+			game._clearing_rows = rows
+			game._clear_timer = 0.18
+			var center := Vector2(game._board_rect.get_center().x, game._row_to_screen_y(20))
+			var v: Node = game._view
+			v.add_popup("ÜÇLÜ!  580 × 2", center, Color("f4ecd8"), 27)
+			v.add_popup("+1160", center + Vector2(0, 30), Color("c9a227"), 26)
+			v.add_popup("+2 altın", center + Vector2(0, -30), Color("e8b931"), 22)
+			v.add_popup("Midas +30", center + Vector2(0, 60), Color("8fdcf0"), 16)
+			v.add_popup("Billur +1 çarpan", center + Vector2(0, 82), Color("8fdcf0"), 16)
+			for p in v._popups:
+				p["t"] = 0.8
+			v.flash_perk(&"midas")
+			v.flash_perk(&"billur")
+			game.scoring.score = 2020
+		"roundwon":
+			game.piece = null
+			game.scoring.score = game.target + 140
+			game._round_won()

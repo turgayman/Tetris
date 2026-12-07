@@ -207,10 +207,10 @@ func _draw_top_bar() -> void:
 	if not game.run_mode:
 		_text("KLASİK", Vector2(0, y), 20, COLOR_TEXT_DIM, w)
 		return
-	var title := "KAT %d · %s" % [Run.floor_num, Run.ROUND_NAMES[Run.round_idx].to_upper()]
+	var title := "KAT %d · %s" % [game.round_floor, game.round_name.to_upper()]
 	if game.boss != &"":
 		var b := BossDB.get_boss(game.boss)
-		title = "KAT %d · PATRON: %s" % [Run.floor_num, String(b["name"]).to_upper()]
+		title = "KAT %d · PATRON: %s" % [game.round_floor, String(b["name"]).to_upper()]
 		_text(title, Vector2(0, y - 22), 20, Color("e07a5f"), w, true)
 		_text(b["desc"], Vector2(0, y), 15, COLOR_TEXT_DIM, w)
 	else:
@@ -254,6 +254,8 @@ func _draw_piece_preview(id: StringName, center: Vector2, cell_size: float, dim 
 	if def == null:
 		return
 	var color := def.color.darkened(0.5) if dim else def.color
+	if def.box_size <= 2:
+		cell_size *= 1.5  # Mini parçalar ve bomba küçük kalmasın.
 	BlockPainter.draw_piece(self, def, 0, center, cell_size, color, def.tags)
 
 

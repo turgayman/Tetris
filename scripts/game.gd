@@ -67,6 +67,8 @@ var time_elapsed := 0.0
 var boss: StringName = &""
 var mods: Dictionary = {}
 var money_earned := 0  ## Bu bölümde altın bloklardan kazanılan
+var round_floor := 1  ## Başlıkta gösterilen kat/bölüm (bölüm bitince Run ilerlese de)
+var round_name := ""
 var _rise_timer := 0.0
 var _target_reached := false
 var _last_tick := -1
@@ -198,6 +200,8 @@ func _setup_round() -> void:
 	_rise_timer = 0.0
 	_last_tick = -1
 	boss = Run.current_boss()
+	round_floor = Run.floor_num
+	round_name = Run.ROUND_NAMES[Run.round_idx]
 	hold_enabled = boss != &"kelepce"
 	ccw_enabled = boss != &"kelepce"
 	next_count = NEXT_COUNT

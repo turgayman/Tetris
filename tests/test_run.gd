@@ -267,8 +267,10 @@ func _test_timeout() -> void:
 	run.start_new_run(31)
 	var game := await _open_game()
 	game.time_left = 0.01
-	await process_frame
-	await process_frame
+	for _i in range(120):  # Başsız modda kareler çok kısa sürebilir.
+		await process_frame
+		if game.state != game.State.PLAYING:
+			break
 	check(game.state == game.State.GAME_OVER, "süre dolunca bölüm kaybedilir")
 	check(game._overlay.title_text() == "MACERA BİTTİ", "macera bitti paneli")
 	check(not run.has_saved_run(), "kaybedince kayıt silinmeli")

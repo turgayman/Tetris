@@ -1,14 +1,94 @@
 # Blok Destesi
 
-Godot 4.7 ile yapılan roguelike düşen blok bulmaca oyunu (çalışma adı).
+Godot 4.7 ile yapılmış **roguelike, deste kurmalı düşen blok bulmaca** oyunu.
 
-Klasik "satır tamamla" mekaniğinin üstüne bir deste/roguelike katmanı kuruyoruz:
-düşen parçalar senin **desten**; bölüm aralarında dükkândan parça ve perk alıp
-desteni ve kurallarını değiştiriyorsun.
+Klasik "satır tamamla" oynanışının üstüne bir deste/roguelike katmanı kurulu:
+düşen parçalar senin **desten**; her bölümde süre bitmeden hedef puana ulaşmaya
+çalışıyor, bölüm aralarında dükkândan **tılsım** ve **parça kartı** alıp desteni
+ve kuralları kendi lehine çeviriyorsun. Her katın sonunda kuralları bozan bir
+**patron** bekliyor.
 
-| Ana menü | Oynanış | Satır silme | Oyun bitti |
+| Ana menü | Harita | Dükkân | Bölüm |
 | --- | --- | --- | --- |
-| ![Ana menü](docs/menu.png) | ![Oynanış](docs/gameplay.png) | ![Satır silme](docs/clear.png) | ![Oyun bitti](docs/gameover.png) |
+| ![Ana menü](docs/menu.png) | ![Harita](docs/map.png) | ![Dükkân](docs/shop.png) | ![Bölüm](docs/run.png) |
+
+| Satır silme + tılsımlar | Patron: Taş Duvar | Bölüm tamam | Klasik mod |
+| --- | --- | --- | --- |
+| ![Silme](docs/runclear.png) | ![Patron](docs/boss.png) | ![Bölüm tamam](docs/roundwon.png) | ![Klasik](docs/gameplay.png) |
+
+## Nasıl oynanır
+
+**Macera:** 6 kat × 3 bölüm (Küçük, Büyük, Patron). Her bölümün bir **hedef
+puanı** ve **süresi** var. Süre dolmadan hedefe ulaşırsan bölümü kazanırsın;
+ulaşamazsan ya da tahta taşarsa macera biter. 18 bölümün hepsini geçmek zaferdir.
+Macera her bölüm başında kaydedilir; ana menüden **Devam Et** ile sürdürülür.
+
+**Puan = çip × çarpan.** Satır silmek çip verir (1/2/3/4 satır: 100/300/500/800,
+art arda silmek kombo bonusu). Tılsımlar ve özel bloklar çipi ve çarpanı büyütür;
+"x" çarpanlar en sonda çarpılır. Her silmede hangi tılsımın ne kattığı ekranda yazar.
+
+**Altın:** bölüm ödülü (3/4/6), kalan her 15 saniye için +1, faiz (her 5 altına
++1, en fazla 5) ve altın bloklar.
+
+**Dükkân** (her bölümden sonra):
+- 3 tılsım teklifi (en fazla 5 tılsım taşınır; nadirlik: yaygın/nadir/efsane)
+- 2 parça kartı teklifi (mini parçalar, bomba, kaplamalı parçalar)
+- Kart sil (3 altın, dükkân başına bir kez; deste en az 3 kart kalır)
+- Tılsım sat (fiyatının yarısı), yenile (2 altın, her seferinde +1)
+
+**Özel parçalar ve bloklar**
+
+| Kart | Etkisi |
+| --- | --- |
+| Nokta, İkili, Üçlü Çubuk, Köşe | Boşluk doldurmak için küçük parçalar |
+| Bomba | Konduğu yerde 3×3 alanı patlatır, her blok +10 puan |
+| Altın kaplama | Silinen her altın blok +1 altın |
+| Kristal kaplama | Silinen her kristal blok +0,5 çarpan |
+| Cam kaplama | Silinen her cam blok +50 çip |
+
+**Patronlar** (her katın 3. bölümü, haritada önceden görünür)
+
+| Patron | Kural |
+| --- | --- |
+| Taş Duvar | Bölüm altta 4 sıra taşla başlar |
+| Yükselen Zemin | Her 12 saniyede alttan bir taş sırası yükselir |
+| Sis | Sıradaki parçalar görünmez |
+| Kelepçe | Tut kullanılamaz, sadece saat yönünde dönülür |
+| Fırtına | Parçalar iki kat hızlı düşer |
+| Dar Kuyu | Sağdaki 2 sütun duvarla kapalı |
+| Kalın Kabuk | Hedef puan %40 daha yüksek |
+
+**Tılsımlar**
+
+| Tılsım | Etkisi | Fiyat | Nadirlik |
+| --- | --- | --- | --- |
+| Sabırlı | Tek satır silince +80 çip. | 3 | yaygın |
+| Çifte Kavrulmuş | 2 satır silince +2 çarpan. | 4 | yaygın |
+| Üç Kuruş | 3 satır silince +3 çarpan. | 5 | yaygın |
+| Dört Dörtlük | 4 satır silince çarpan x2. | 6 | nadir |
+| Zincirleme | Her kombo adımı için +0.5 çarpan. | 6 | nadir |
+| Kum Saati | Her bölüm +20 saniye. | 5 | yaygın |
+| Ağır Çekim | Parçalar %30 daha yavaş düşer. | 5 | yaygın |
+| Kumbara | Her bölüm sonunda +3 altın. | 5 | yaygın |
+| Tefeci | Faiz sınırı 5'ten 10 altına çıkar. | 6 | nadir |
+| Midas | Altın bloklar 2 kat altın ve +30 çip verir. | 6 | nadir |
+| Billur Köşk | Kristal bloklar +0.5 yerine +1 çarpan verir. | 6 | nadir |
+| Temiz Sayfa | Tahta tamamen temizlenince çarpan x4. | 5 | nadir |
+| Erken Kuş | Bölümün ilk 30 saniyesinde +1.5 çarpan. | 5 | yaygın |
+| Son Dakika | Son 20 saniyede çarpan x2. | 6 | nadir |
+| Planlamacı | Tutulmamış parçayla yapılan silmeler +1 çarpan. | 4 | yaygın |
+| Koleksiyoncu | Sahip olduğun her tılsım için +0.4 çarpan. | 7 | efsane |
+| Sade Deste | Destende 7'den az kart varsa eksik her kart için +0.75 çarpan. | 6 | nadir |
+| Kalabalık | Destendeki her kart için her silmede +8 çip. | 5 | yaygın |
+| Çubuk Ustası | Çubuk ile yapılan silmeler +2 çarpan. | 5 | yaygın |
+| Tepe Ustası | Tepe ile yapılan silmeler +120 çip. | 4 | yaygın |
+| Yıkım Ustası | Bombalar 5x5 alanı patlatır, her blok +20 çip. | 6 | nadir |
+| Yedek Kalp | Tahta taşınca bir kez kurtarır, sonra kırılır. | 7 | efsane |
+| Zaman Hırsızı | Hedefe erken ulaşınca kalan her 10 sn için +1 altın. | 5 | nadir |
+| Dürbün | Sisli patronda bile 2 parça görürsün; her silmede +20 çip. | 3 | yaygın |
+
+**Klasik mod:** hedef ve dükkân olmadan sonsuz oyun; her 10 satırda seviye ve hız artar,
+en iyi skor kaydedilir.
 
 ## Çalıştırma
 
@@ -45,11 +125,25 @@ Android geri tuşu oyunda duraklatır, panel açıkken ana menüye döner, ana m
 
 ## Menüler
 
-- **Ana menü:** Oyna, Nasıl Oynanır, Ayarlar, Çıkış; en iyi skor gösterilir.
-- **Ayarlar:** hayalet parça, ekran sarsıntısı, titreşim, rekoru sıfırla.
-  `user://save.cfg` dosyasında saklanır (`SaveData` autoload).
-- **Duraklatma paneli:** Devam, Yeniden Başla, Ana Menü.
-- **Oyun bitti paneli:** skor, en iyi skor, yeni rekor; Tekrar Oyna, Ana Menü.
+- **Ana menü:** Devam Et (kayıtlı macera varsa), Macera / Yeni Macera (eskisinin
+  üzerine yazmadan önce onay ister), Klasik Mod, Nasıl Oynanır, Ayarlar, Çıkış.
+  En iyi kat, zafer sayısı ve klasik rekor gösterilir.
+- **Ayarlar:** müzik, ses efektleri, hayalet parça, ekran sarsıntısı, titreşim,
+  rekorları sıfırla (`user://save.cfg`).
+- **Harita:** bulunulan kat, üç bölümün hedef/süre/ödülü, patron kuralı, altın,
+  deste ve tılsımlar; Başla, Deste, Menü.
+- **Duraklatma:** macerada bölümden çıkarsan bölüm baştan başlar (bölüm içinde
+  kazanılan altın geri alınır).
+
+## Ses ve müzik
+
+Tüm sesler ve iki müzik (menü ve oyun) `tools/make_audio.py` ile sıfırdan
+sentezlenir; dışarıdan örnek kullanılmaz. Müzikler bu oyun için yazılmış özgün
+ezgilerdir (hicaz dizisinde, saz benzeri telli + darbuka benzeri vurmalı).
+
+```bash
+python3 tools/make_audio.py   # numpy + ffmpeg (libvorbis) gerekir
+```
 
 ## Android APK
 
@@ -66,52 +160,57 @@ Editör Ayarları'nda Android SDK yolu ve debug keystore tanımlı olmalı.
 
 ```bash
 godot --headless --import                         # ilk sefer
-godot --headless --script res://tests/test_core.gd
-godot --headless --script res://tests/test_touch.gd
-godot --headless --script res://tests/test_menu.gd
+godot --headless --script res://tests/test_core.gd   # tahta, döndürme, puan, deste
+godot --headless --script res://tests/test_touch.gd  # dokunmatik düğmeler, paneller
+godot --headless --script res://tests/test_menu.gd   # ana menü
+godot --headless --script res://tests/test_run.gd    # macera: ekonomi, tılsımlar, patronlar, ekranlar
 ```
 
 Ekran görüntüsü almak için (Linux'ta ekransız ortamda `xvfb-run` ile):
 
 ```bash
-godot --resolution 720x1280 --script res://tools/screenshot.gd -- docs/gameplay.png gameplay --touch
-# sahneler: gameplay, clear, pause, gameover, menu, howto, settings
+godot --resolution 720x1280 --script res://tools/screenshot.gd -- $PWD/docs/run.png run --touch
+# sahneler: menu, howto, settings, map, shop, run, runclear, boss, roundwon,
+#           gameplay, clear, pause, gameover
 ```
 
 ## Klasör yapısı
 
 ```
-scenes/menu.tscn          Ana menü (açılış sahnesi)
-scenes/game.tscn          Oyun sahnesi
-scripts/game.gd           Oyun döngüsü, giriş, yerleşim, çizim
-scripts/autoload/save_data.gd  En iyi skor ve ayarlar (kalıcı)
-scripts/ui/main_menu.gd   Ana menü, Nasıl Oynanır, Ayarlar sayfaları
-scripts/ui/game_overlay.gd  Duraklatma ve oyun bitti panelleri
-scripts/ui/touch_controls.gd  Ekran düğmeleri (TouchScreenButton)
-scripts/ui/menu_background.gd  Menüde düşen parçalar
-scripts/ui/ui_theme.gd    Ortak tema (düğme/panel stilleri)
-scripts/ui/block_painter.gd  Ortak blok çizimi
-scripts/core/             Saf oyun mantığı (sahneden bağımsız, test edilebilir)
-  board.gd                Tahta, çarpışma, satır silme
-  piece_def.gd            Parça tanımı (Resource)
-  piece_library.gd        Parça kayıtları ve başlangıç destesi
-  piece_bag.gd            Deste: karıştırma, çekme, kart ekleme/çıkarma
-  rotation_system.gd      Döndürme ve duvar tekmesi tabloları
-  scoring.gd              Puan, kombo, seviye + perk kancası
-tests/test_core.gd        Çekirdek mantık testleri
-tests/test_touch.gd       Dokunmatik kontrol ve panel testleri
-tests/test_menu.gd        Ana menü testleri
-tools/screenshot.gd       Ekran görüntüsü aracı
+scenes/menu.tscn               Ana menü (açılış sahnesi)
+scenes/map.tscn                Macera haritası
+scenes/shop.tscn               Dükkân
+scenes/game.tscn               Oyun sahnesi (macera bölümü ya da klasik)
+scripts/game.gd                Oyun döngüsü, giriş, bölüm/patron kuralları
+scripts/game_view.gd           Tahta, paneller, efektler ve parçacık çizimi
+scripts/autoload/save_data.gd  Rekorlar ve ayarlar (kalıcı)
+scripts/autoload/run_state.gd  Macera durumu: kat, altın, deste, tılsımlar, kayıt
+scripts/autoload/audio.gd      Ses efektleri ve müzik
+scripts/run/perk_db.gd         Tılsım listesi
+scripts/run/perk_effects.gd    Tılsım ve özel blok etkileri (puan kancası)
+scripts/run/boss_db.gd         Patron listesi
+scripts/run/card_db.gd         Dükkân kartları ve fiyatları
+scripts/ui/                    Menü, harita, dükkân, deste, paneller, düğmeler, tema
+scripts/core/                  Saf oyun mantığı (sahneden bağımsız, test edilebilir)
+  board.gd                     Tahta, çarpışma, satır silme, taş sırası
+  piece_def.gd                 Parça tanımı (Resource)
+  piece_library.gd             Parçalar, mini parçalar, kaplamalı türevler
+  piece_bag.gd                 Deste: karıştırma, çekme, kart ekleme/çıkarma
+  rotation_system.gd           Döndürme ve duvar tekmesi tabloları
+  scoring.gd                   Çip × çarpan puanı, kombo, seviye
+audio/                         Üretilmiş sesler (sfx/*.wav, music/*.ogg)
+tests/                         Otomatik testler
+tools/screenshot.gd            Ekran görüntüsü aracı
+tools/make_audio.py            Ses ve müzik üreticisi
 ```
 
 ## Yol haritası
 
-- [x] **1. Adım — Temel sistem:** tahta, düşme, döndürme + duvar tekmesi, satır
-      silme, puan/kombo/seviye, tut, sıradaki 3 parça, hayalet parça, kilit
-      gecikmesi, efektler, dikey ekran + dokunmatik düğmeler, Android APK
-- [x] **Menüler:** ana menü, nasıl oynanır, ayarlar, duraklatma ve oyun bitti
-      panelleri, en iyi skor kaydı, titreşim
-- [ ] **2. Adım — Bölüm sistemi:** hedef puan + süre, kazanma/kaybetme ekranı, para
-- [ ] **3. Adım — Dükkân ve perk'ler:** `Resource` tabanlı perk sistemi, deste
-      düzenleme, özel parçalar (altın, cam, bomba)
-- [ ] **4. Adım — Patronlar ve cila:** patron kuralları, ses/müzik, parçacık efektleri
+- [x] **1. Adım — Temel sistem:** tahta, döndürme + duvar tekmesi, puan/kombo,
+      tut, sıradaki parçalar, hayalet parça, dikey ekran + dokunmatik düğmeler
+- [x] **Menüler:** ana menü, nasıl oynanır, ayarlar, paneller, rekor kaydı
+- [x] **2. Adım — Bölüm sistemi:** 6 kat × 3 bölüm, hedef puan + süre, altın ve faiz
+- [x] **3. Adım — Dükkân ve tılsımlar:** 24 tılsım, deste düzenleme, mini parçalar,
+      bomba, altın/kristal/cam bloklar
+- [x] **4. Adım — Patronlar ve cila:** 7 patron, özgün müzik ve ses efektleri,
+      parçacıklar, ekran sarsıntısı
