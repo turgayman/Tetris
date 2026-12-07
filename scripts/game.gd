@@ -1,5 +1,5 @@
 extends Node2D
-## Ana oyun sahnesi: giriş, zamanlama, kilitlenme ve çizim.
+## Oyun sahnesi: giriş, zamanlama, kilitlenme ve çizim.
 ##
 ## Bu ilk adımda her şey `_draw()` ile çiziliyor; hiç görsel dosyaya ihtiyaç yok.
 ## Oyun mantığı `scripts/core/` altındaki saf sınıflarda (Board, PieceBag,
@@ -43,6 +43,8 @@ const KEYMAP := {
 	&"restart": [KEY_R],
 }
 
+const MENU_SCENE := "res://scenes/menu.tscn"
+
 # --- Dokunmatik ---
 const SWIPE_STEP := 34.0  ## Kaç piksel kaydırma bir kare hareket sayılır
 const TAP_MAX_TIME := 0.25
@@ -73,6 +75,7 @@ var _shake := 0.0
 var _popups: Array = []
 var _font: Font
 var _controls: TouchControls
+var _overlay: GameOverlay
 var _cell := 30.0
 var _origin := Vector2.ZERO
 var _board_rect := Rect2()
@@ -81,7 +84,6 @@ var _next_rect := Rect2()
 var _stats_pos := Vector2.ZERO
 var _side_w := 140.0
 var _bottom_rect := Rect2()
-var _game_over_ms := 0
 var _touch_ui := false
 var _touch_index := -1
 var _touch_start := Vector2.ZERO
@@ -97,6 +99,11 @@ func _ready() -> void:
 	_setup_input()
 	_controls = TouchControls.new()
 	add_child(_controls)
+	_overlay = GameOverlay.new()
+	add_child(_overlay)
+	_overlay.resume_requested.connect(_resume)
+	_overlay.restart_requested.connect(new_game)
+	_overlay.menu_requested.connect(go_to_menu)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	new_game()
@@ -126,8 +133,8 @@ func _layout() -> void:
 	var bottom_y := _board_rect.end.y + 22.0
 	_bottom_rect = Rect2(16, bottom_y, size.x - 32, size.y - bottom_y - BOTTOM_MARGIN)
 	var pause_rect := Rect2(right_x, _next_rect.end.y + 20, _side_w, 64)
-	_controls.visible = _touch_ui
 	_controls.build(_bottom_rect, pause_rect)
+	_update_controls_visibility()
 
 
 func new_game() -> void:
@@ -139,8 +146,39 @@ func new_game() -> void:
 	_clearing_rows.clear()
 	_popups.clear()
 	_das_dir = 0
+	_touch_index = -1
 	state = State.PLAYING
+	_overlay.close()
+	_update_controls_visibility()
 	_spawn_next()
+
+
+## Panel açıkken ekran düğmeleri gizlenir; yoksa panel düğmesine basan parmak
+## alttaki ◀ ▶ düğmelerini de tetiklerdi.
+func _update_controls_visibility() -> void:
+	_controls.visible = _touch_ui and state != State.PAUSED and state != State.GAME_OVER
+
+
+func _pause() -> void:
+	if state != State.PLAYING:
+		return
+	state = State.PAUSED
+	_touch_index = -1
+	_overlay.show_pause()
+	_update_controls_visibility()
+
+
+func _resume() -> void:
+	if state != State.PAUSED:
+		return
+	state = State.PLAYING
+	_das_dir = 0
+	_overlay.close()
+	_update_controls_visibility()
+
+
+func go_to_menu() -> void:
+	get_tree().change_scene_to_file(MENU_SCENE)
 
 
 # =============================================================================
@@ -156,16 +194,16 @@ func _process(delta: float) -> void:
 			_update_clearing(delta)
 		State.PAUSED:
 			if Input.is_action_just_pressed(&"pause"):
-				state = State.PLAYING
+				_resume()
 		State.GAME_OVER:
-			if Input.is_action_just_pressed(&"restart"):
+			if Input.is_action_just_pressed(&"restart") and _overlay.is_ready_for_input():
 				new_game()
 	queue_redraw()
 
 
 func _update_playing(delta: float) -> void:
 	if Input.is_action_just_pressed(&"pause"):
-		state = State.PAUSED
+		_pause()
 		return
 	if Input.is_action_just_pressed(&"restart"):
 		new_game()
@@ -325,7 +363,8 @@ func _hard_drop() -> void:
 	var dist := _drop_distance()
 	piece.position.y += dist
 	scoring.add_hard_drop(dist)
-	_shake = maxf(_shake, 4.0)
+	_add_shake(4.0)
+	SaveData.vibrate(15)
 	_lock_piece()
 
 
@@ -401,7 +440,8 @@ func _lock_piece() -> void:
 
 func _on_lines_cleared(result: Dictionary, rows: Array[int]) -> void:
 	var lines: int = result["lines"]
-	_shake = maxf(_shake, 2.0 + lines * 2.0)
+	_add_shake(2.0 + lines * 2.0)
+	SaveData.vibrate(25 + lines * 15)
 	var center_y := 0.0
 	for r in rows:
 		center_y += _row_to_screen_y(r)
@@ -418,9 +458,18 @@ func _on_lines_cleared(result: Dictionary, rows: Array[int]) -> void:
 
 func _game_over() -> void:
 	piece = null
-	_game_over_ms = Time.get_ticks_msec()
 	state = State.GAME_OVER
-	_shake = 8.0
+	_touch_index = -1
+	_add_shake(8.0)
+	SaveData.vibrate(150)
+	var record := SaveData.submit_score(scoring.score)
+	_overlay.show_game_over(scoring.score, SaveData.best_score, record)
+	_update_controls_visibility()
+
+
+func _add_shake(amount: float) -> void:
+	if SaveData.shake_enabled:
+		_shake = maxf(_shake, amount)
 
 
 # =============================================================================
@@ -457,7 +506,8 @@ func _draw() -> void:
 	_draw_locked_cells()
 	_draw_clearing_rows()
 	if piece != null and state != State.GAME_OVER:
-		_draw_ghost()
+		if SaveData.ghost_enabled:
+			_draw_ghost()
 		_draw_active_piece()
 
 	draw_set_transform(Vector2.ZERO)
@@ -465,7 +515,6 @@ func _draw() -> void:
 	_draw_next_panel()
 	_draw_stats()
 	_draw_popups()
-	_draw_overlay()
 
 
 func _draw_grid(well: Rect2) -> void:
@@ -521,33 +570,16 @@ func _draw_active_piece() -> void:
 			_draw_block(_cell_to_screen(c), _cell, color)
 
 
-## Çini hissi veren basit bir blok: koyu kenar, ana renk, üstte parlak şerit.
 func _draw_block(pos: Vector2, size: float, color: Color) -> void:
-	var outer := Rect2(pos, Vector2(size, size)).grow(-1)
-	draw_rect(outer, color.darkened(0.35))
-	var inner := outer.grow(-maxf(2.0, size * 0.1))
-	draw_rect(inner, color)
-	var shine := Rect2(inner.position, Vector2(inner.size.x, inner.size.y * 0.22))
-	draw_rect(shine, color.lightened(0.3))
-	var dot := inner.get_center()
-	draw_circle(dot, size * 0.08, color.darkened(0.2))
+	BlockPainter.draw_block(self, pos, size, color)
 
 
 func _draw_piece_preview(id: StringName, center: Vector2, cell_size: float, dim := false) -> void:
 	var def := PieceLibrary.get_def(id)
 	if def == null:
 		return
-	var cells := def.get_cells(0)
-	var min_c := Vector2i(99, 99)
-	var max_c := Vector2i(-99, -99)
-	for c in cells:
-		min_c = min_c.min(c)
-		max_c = max_c.max(c)
-	var size := Vector2(max_c - min_c + Vector2i.ONE) * cell_size
-	var origin := center - size * 0.5
 	var color := def.color.darkened(0.5) if dim else def.color
-	for c in cells:
-		_draw_block(origin + Vector2(c - min_c) * cell_size, cell_size, color)
+	BlockPainter.draw_piece(self, def, 0, center, cell_size, color)
 
 
 func _draw_panel(rect: Rect2, title: String) -> void:
@@ -613,23 +645,6 @@ func _draw_popups() -> void:
 		_text(p["text"], pos - Vector2(w * 0.5, 0), p["size"], Color(c, alpha), w, true)
 
 
-func _draw_overlay() -> void:
-	if state != State.PAUSED and state != State.GAME_OVER:
-		return
-	var screen := get_viewport_rect()
-	draw_rect(screen, Color(0, 0, 0, 0.6))
-	var cy := screen.size.y * 0.5
-	if state == State.PAUSED:
-		_text("DURAKLATILDI", Vector2(0, cy), 40, COLOR_TEXT, screen.size.x, true)
-		var resume := "Devam için dokun" if _touch_ui else "Devam için P / ESC"
-		_text(resume, Vector2(0, cy + 40), 18, COLOR_TEXT_DIM, screen.size.x)
-	else:
-		_text("OYUN BİTTİ", Vector2(0, cy - 20), 48, COLOR_FRAME, screen.size.x, true)
-		_text("Skor: %d" % scoring.score, Vector2(0, cy + 25), 26, COLOR_TEXT, screen.size.x)
-		var again := "Yeniden başlamak için dokun" if _touch_ui else "Yeniden başlamak için R"
-		_text(again, Vector2(0, cy + 65), 18, COLOR_TEXT_DIM, screen.size.x)
-
-
 ## Ortalanmış metin. `outline` true ise okunurluk için koyu kontur çizilir.
 func _text(
 		text: String, pos: Vector2, size: int, color: Color, width: float,
@@ -654,14 +669,13 @@ func _row_to_screen_y(row: int) -> float:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		if state == State.PLAYING:
-			state = State.PAUSED
+		_pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# Android geri tuşu: önce duraklat, duraklatılmışken çık.
-		if state == State.PAUSED:
-			get_tree().quit()
-		elif state == State.PLAYING:
-			state = State.PAUSED
+		# Android geri tuşu: oyunda duraklatır, panel açıkken ana menüye döner.
+		if state == State.PAUSED or state == State.GAME_OVER:
+			go_to_menu()
+		else:
+			_pause()
 
 
 func _input(event: InputEvent) -> void:
@@ -680,9 +694,9 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			return  # Kaydırma için tek parmak yeterli; diğerleri düğmelere ait.
 		if _controls.action_at(e.position) == &"pause":
 			return  # Duraklat düğmesi kendi işini yapar.
-		# Oyun sırasında kaydırma hareketleri sadece tahtanın üstünde geçerli;
+		# Kaydırma hareketleri sadece oyun sırasında ve tahtanın üstünde geçerli;
 		# böylece düğmelere basmak yanlışlıkla döndürme yapmaz.
-		if state == State.PLAYING and not _board_rect.grow(_cell).has_point(e.position):
+		if state != State.PLAYING or not _board_rect.grow(_cell).has_point(e.position):
 			return
 		_touch_index = e.index
 		_touch_start = e.position
@@ -700,19 +714,7 @@ func _on_touch_released(e: InputEventScreenTouch) -> void:
 	var total := e.position - _touch_start
 	var held := (Time.get_ticks_msec() - _touch_start_ms) / 1000.0
 	var is_tap := not _touch_moved and total.length() < TAP_MAX_MOVE and held < TAP_MAX_TIME
-	match state:
-		State.GAME_OVER:
-			# Oyun biter bitmez gelen panik dokunuşları yeniden başlatmasın.
-			if is_tap and Time.get_ticks_msec() - _game_over_ms > 600:
-				new_game()
-			return
-		State.PAUSED:
-			if is_tap:
-				state = State.PLAYING
-			return
-		State.CLEARING:
-			return
-	if piece == null:
+	if state != State.PLAYING or piece == null:
 		return
 	if is_tap:
 		var right_half := e.position.x >= get_viewport_rect().size.x * 0.5

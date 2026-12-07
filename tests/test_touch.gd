@@ -9,7 +9,7 @@ var _checks := 0
 
 
 func _initialize() -> void:
-	game = load("res://scenes/main.tscn").instantiate()
+	game = load("res://scenes/game.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)  # Yer çekimi testleri bozmasın.
@@ -22,7 +22,8 @@ func _initialize() -> void:
 	test_drag_down_soft_drops()
 	test_flick_down_hard_drops()
 	test_flick_up_holds()
-	test_tap_restarts_after_game_over()
+	await test_game_over_panel()
+	test_pause_panel()
 	await test_buttons_trigger_actions()
 	await test_button_press_does_not_rotate()
 	print("\n%d kontrol, %d hata" % [_checks, _failures])
@@ -117,16 +118,32 @@ func test_flick_up_holds() -> void:
 	check(game.hold_id == id, "yukarı fırlatma parçayı tutmalı")
 
 
-func test_tap_restarts_after_game_over() -> void:
+func test_game_over_panel() -> void:
 	fresh()
 	game._game_over()
+	var overlay: GameOverlay = game._overlay
+	check(overlay.is_open(), "oyun bitince panel açılmalı")
+	check(not game._controls.visible, "panel açıkken ekran düğmeleri gizlenmeli")
+	check(not overlay.is_ready_for_input(), "panel ilk anda kilitli olmalı (yanlış basış koruması)")
 	touch(board_center, true)
 	touch(board_center, false)
-	check(game.state == game.State.GAME_OVER, "oyun biter bitmez dokunma yeniden başlatmamalı")
-	game._game_over_ms -= 1000
+	check(game.state == game.State.GAME_OVER, "tahtaya dokunmak yeniden başlatmamalı")
+	await create_timer(GameOverlay.INPUT_GUARD + 0.1).timeout
+	check(overlay.is_ready_for_input(), "kilit süresi sonra kalkmalı")
+	overlay._restart.pressed.emit()
+	check(game.state == game.State.PLAYING and game.piece != null, "TEKRAR OYNA yeniden başlatmalı")
+	check(not overlay.is_open() and game._controls.visible, "yeni oyunda panel kapanmalı")
+
+
+func test_pause_panel() -> void:
+	fresh()
+	game._pause()
+	check(game.state == game.State.PAUSED and game._overlay.is_open(), "duraklat paneli açılmalı")
 	touch(board_center, true)
 	touch(board_center, false)
-	check(game.state == game.State.PLAYING and game.piece != null, "dokunma yeniden başlatmalı")
+	check(game.state == game.State.PAUSED, "duraklatılmışken tahtaya dokunmak devam ettirmemeli")
+	game._overlay._resume.pressed.emit()
+	check(game.state == game.State.PLAYING and not game._overlay.is_open(), "DEVAM oyunu sürdürmeli")
 
 
 ## Olayı gerçek bir dokunma gibi tüm düğümlere (TouchScreenButton dahil) gönderir.

@@ -6,9 +6,9 @@ Klasik "satır tamamla" mekaniğinin üstüne bir deste/roguelike katmanı kuruy
 düşen parçalar senin **desten**; bölüm aralarında dükkândan parça ve perk alıp
 desteni ve kurallarını değiştiriyorsun.
 
-| Oynanış | Satır silme | Oyun bitti |
-| --- | --- | --- |
-| ![Oynanış](docs/gameplay.png) | ![Satır silme](docs/clear.png) | ![Oyun bitti](docs/gameover.png) |
+| Ana menü | Oynanış | Satır silme | Oyun bitti |
+| --- | --- | --- | --- |
+| ![Ana menü](docs/menu.png) | ![Oynanış](docs/gameplay.png) | ![Satır silme](docs/clear.png) | ![Oyun bitti](docs/gameover.png) |
 
 ## Çalıştırma
 
@@ -41,7 +41,15 @@ desteni ve kurallarını değiştiriyorsun.
 
 Birden fazla düğmeye aynı anda basılabilir. Ayrıca tahtanın üstünde kısa dokunma
 döndürür, kaydırma hareket ettirir, aşağı fırlatma bırakır, yukarı fırlatma tutar.
-Android geri tuşu duraklatır.
+Android geri tuşu oyunda duraklatır, panel açıkken ana menüye döner, ana menüde çıkar.
+
+## Menüler
+
+- **Ana menü:** Oyna, Nasıl Oynanır, Ayarlar, Çıkış; en iyi skor gösterilir.
+- **Ayarlar:** hayalet parça, ekran sarsıntısı, titreşim, rekoru sıfırla.
+  `user://save.cfg` dosyasında saklanır (`SaveData` autoload).
+- **Duraklatma paneli:** Devam, Yeniden Başla, Ana Menü.
+- **Oyun bitti paneli:** skor, en iyi skor, yeni rekor; Tekrar Oyna, Ana Menü.
 
 ## Android APK
 
@@ -60,20 +68,29 @@ Editör Ayarları'nda Android SDK yolu ve debug keystore tanımlı olmalı.
 godot --headless --import                         # ilk sefer
 godot --headless --script res://tests/test_core.gd
 godot --headless --script res://tests/test_touch.gd
+godot --headless --script res://tests/test_menu.gd
 ```
 
 Ekran görüntüsü almak için (Linux'ta ekransız ortamda `xvfb-run` ile):
 
 ```bash
 godot --resolution 720x1280 --script res://tools/screenshot.gd -- docs/gameplay.png gameplay --touch
+# sahneler: gameplay, clear, pause, gameover, menu, howto, settings
 ```
 
 ## Klasör yapısı
 
 ```
-scenes/main.tscn          Ana sahne
+scenes/menu.tscn          Ana menü (açılış sahnesi)
+scenes/game.tscn          Oyun sahnesi
 scripts/game.gd           Oyun döngüsü, giriş, yerleşim, çizim
+scripts/autoload/save_data.gd  En iyi skor ve ayarlar (kalıcı)
+scripts/ui/main_menu.gd   Ana menü, Nasıl Oynanır, Ayarlar sayfaları
+scripts/ui/game_overlay.gd  Duraklatma ve oyun bitti panelleri
 scripts/ui/touch_controls.gd  Ekran düğmeleri (TouchScreenButton)
+scripts/ui/menu_background.gd  Menüde düşen parçalar
+scripts/ui/ui_theme.gd    Ortak tema (düğme/panel stilleri)
+scripts/ui/block_painter.gd  Ortak blok çizimi
 scripts/core/             Saf oyun mantığı (sahneden bağımsız, test edilebilir)
   board.gd                Tahta, çarpışma, satır silme
   piece_def.gd            Parça tanımı (Resource)
@@ -82,7 +99,8 @@ scripts/core/             Saf oyun mantığı (sahneden bağımsız, test edileb
   rotation_system.gd      Döndürme ve duvar tekmesi tabloları
   scoring.gd              Puan, kombo, seviye + perk kancası
 tests/test_core.gd        Çekirdek mantık testleri
-tests/test_touch.gd       Dokunmatik kontrol testleri
+tests/test_touch.gd       Dokunmatik kontrol ve panel testleri
+tests/test_menu.gd        Ana menü testleri
 tools/screenshot.gd       Ekran görüntüsü aracı
 ```
 
@@ -91,6 +109,8 @@ tools/screenshot.gd       Ekran görüntüsü aracı
 - [x] **1. Adım — Temel sistem:** tahta, düşme, döndürme + duvar tekmesi, satır
       silme, puan/kombo/seviye, tut, sıradaki 3 parça, hayalet parça, kilit
       gecikmesi, efektler, dikey ekran + dokunmatik düğmeler, Android APK
+- [x] **Menüler:** ana menü, nasıl oynanır, ayarlar, duraklatma ve oyun bitti
+      panelleri, en iyi skor kaydı, titreşim
 - [ ] **2. Adım — Bölüm sistemi:** hedef puan + süre, kazanma/kaybetme ekranı, para
 - [ ] **3. Adım — Dükkân ve perk'ler:** `Resource` tabanlı perk sistemi, deste
       düzenleme, özel parçalar (altın, cam, bomba)

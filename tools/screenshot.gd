@@ -1,7 +1,8 @@
 extends SceneTree
 ## Oyunu belirli bir sahneye kurup ekran görüntüsü alır.
 ## Kullanım (ekranlı bir ortamda, ya da Linux'ta xvfb-run ile):
-##   godot --script res://tools/screenshot.gd -- <çıktı.png> <gameplay|clear|gameover> [--touch]
+##   godot --script res://tools/screenshot.gd -- <çıktı.png> <sahne> [--touch]
+## Sahneler: gameplay, clear, pause, gameover (oyun); menu, howto, settings (menü)
 
 
 func _initialize() -> void:
@@ -9,7 +10,18 @@ func _initialize() -> void:
 	var out: String = args[0] if args.size() > 0 else "user://shot.png"
 	var scenario: String = args[1] if args.size() > 1 else "gameplay"
 
-	var game: Node2D = load("res://scenes/main.tscn").instantiate()
+	if scenario in ["menu", "howto", "settings"]:
+		var menu: Control = load("res://scenes/menu.tscn").instantiate()
+		root.add_child(menu)
+		await process_frame
+		menu.show_page("main" if scenario == "menu" else scenario)
+		# Arka plandaki parçalar biraz düşsün.
+		for _i in range(30):
+			await process_frame
+		_save(out)
+		return
+
+	var game: Node2D = load("res://scenes/game.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)
@@ -17,9 +29,16 @@ func _initialize() -> void:
 		game._touch_ui = true
 	game._layout()
 	_setup(game, scenario)
+	if scenario in ["pause", "gameover"]:
+		# Panel düğmelerinin kilidi açılsın.
+		await create_timer(GameOverlay.INPUT_GUARD + 0.1).timeout
 	for _i in range(5):
 		game.queue_redraw()
 		await process_frame
+	_save(out)
+
+
+func _save(out: String) -> void:
 	var img := root.get_texture().get_image()
 	var err := img.save_png(out)
 	print("Kaydedildi: %s (%s)" % [out, error_string(err)])
@@ -74,6 +93,11 @@ func _setup(game: Node2D, scenario: String) -> void:
 			game._add_popup("Kombo x3", center + Vector2(0, 30), Color("81b29a"), 18)
 			for p in game._popups:
 				p["t"] = 0.8
+		"pause":
+			game.piece = ActivePiece.new(PieceLibrary.get_def(&"T"), Vector2i(3, 7))
+			game._pause()
 		"gameover":
 			game.piece = null
 			game.state = game.State.GAME_OVER
+			game._overlay.show_game_over(12450, 12450, true)
+			game._update_controls_visibility()
