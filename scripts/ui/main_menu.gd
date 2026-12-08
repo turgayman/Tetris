@@ -18,9 +18,9 @@ var _run_button: Button
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := MenuBackground.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	_build_main()
 	_build_howto()
@@ -262,7 +262,7 @@ func _refresh() -> void:
 ## Tam ekran, ortalanmış dikey bir sayfa oluşturur ve içerik kutusunu döndürür.
 func _page(page_name: String) -> VBoxContainer:
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 40)
 	margin.add_theme_constant_override("margin_top", 70)

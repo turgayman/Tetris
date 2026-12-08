@@ -455,6 +455,8 @@ func _test_screens() -> void:
 	shop._deck_view.open(true)
 	check(shop._deck_view.visible, "kart silme ekranı açılmalı")
 	await process_frame
+	check(shop._deck_view.size == shop.size and shop.size.y > 0,
+			"kart silme ekranı tüm ekranı kaplamalı")
 	var card_buttons: Array = shop._deck_view._grid.get_children()
 	check(card_buttons.size() == run.deck.size(), "destedeki her kart gösterilmeli")
 	money_now = run.money
@@ -470,6 +472,14 @@ func _test_screens() -> void:
 	check(current_scene != null and current_scene.scene_file_path == "res://scenes/map.tscn",
 			"DEVAM haritaya dönmeli")
 	var map: Node = current_scene
+	var deck_button := _find_button(map, "DESTE")
+	check(deck_button != null, "DESTE düğmesi")
+	deck_button.pressed.emit()
+	await process_frame
+	check(map._deck_view.visible and map._deck_view.size == map.size and map.size.y > 0,
+			"deste ekranı tüm ekranı kaplamalı")
+	check(map._deck_view._grid.get_child_count() == run.deck.size(), "deste kartları görünmeli")
+	map._deck_view.hide()
 	var start := _find_button(map, "BAŞLA")
 	check(start != null, "BAŞLA düğmesi")
 	start.pressed.emit()

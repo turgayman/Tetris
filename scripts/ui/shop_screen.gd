@@ -20,9 +20,9 @@ var _deck_view: DeckView
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := MenuBackground.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	Run.continue_run()
 	_perk_offers = Run.roll_perk_offers(PERK_OFFERS)
@@ -48,7 +48,7 @@ func _notification(what: int) -> void:
 
 func _build() -> void:
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 28)
 	margin.add_theme_constant_override("margin_top", 56)

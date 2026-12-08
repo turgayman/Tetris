@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Blok Destesi"
-config/version="2.0.0"
+config/version="2.0.1"
 config/description="Roguelike düşen blok bulmaca oyunu."
 run/main_scene="res://scenes/menu.tscn"
 config/icon="res://icon.png"

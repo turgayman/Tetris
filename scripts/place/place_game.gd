@@ -77,8 +77,11 @@ func _layout() -> void:
 	var avail_h := size.y - _hud_rect.end.y - 40 - tray_h - 60
 	_cell = floorf(minf((size.x - 72) / PlaceBoard.SIZE, avail_h / PlaceBoard.SIZE))
 	var board_size := _cell * PlaceBoard.SIZE
-	_board_pos = Vector2(floorf((size.x - board_size) * 0.5), _hud_rect.end.y + 40)
-	var tray_y := _board_pos.y + board_size + 44
+	# Uzun ekranlarda boş kalan yeri tahta ile tepsinin arasına ve üstüne paylaştır.
+	var spare := maxf(size.y - (_hud_rect.end.y + 40 + board_size + 44 + tray_h + 40), 0.0)
+	_board_pos = Vector2(floorf((size.x - board_size) * 0.5),
+			_hud_rect.end.y + 40 + floorf(spare * 0.4))
+	var tray_y := _board_pos.y + board_size + 44 + floorf(spare * 0.25)
 	var slot_w := (size.x - 48 - 24) / 3.0
 	_slots.clear()
 	for i in range(3):
