@@ -6,22 +6,38 @@ Klasik "satır tamamla" oynanışının üstüne bir deste/roguelike katmanı ku
 düşen parçalar senin **desten**; her bölümde süre bitmeden hedef puana ulaşmaya
 çalışıyor, bölüm aralarında dükkândan **tılsım** ve **parça kartı** alıp desteni
 ve kuralları kendi lehine çeviriyorsun. Her katın sonunda kuralları bozan bir
-**patron** bekliyor.
+**patron** bekliyor. Kurtarma bölümlerinde tahtanın dibindeki kafesli kuşları
+satır silerek özgür bırakıyorsun. Ayrıca düşmesiz, sürükle-bırak **Yerleştir**
+modu ve sonsuz **Klasik** mod var.
+
+Görünüm tamamen kod ile üretilir (`tools/make_art.py`): ahşap dokular, parlak çini
+karolar (altın, kristal, cam, taş, bomba, kafes), kuş, kıymık ve kıvılcım
+parçacıkları, ahşap düğmeler. Silinen her karo parçacık sistemiyle kırılır;
+komboda büyük yazılar, altın uçuşu ve konfeti var.
 
 | Ana menü | Harita | Dükkân | Bölüm |
 | --- | --- | --- | --- |
 | ![Ana menü](docs/menu.png) | ![Harita](docs/map.png) | ![Dükkân](docs/shop.png) | ![Bölüm](docs/run.png) |
 
-| Satır silme + tılsımlar | Patron: Taş Duvar | Bölüm tamam | Klasik mod |
+| Kombo + kırılma | Kurtarma: kafesli kuşlar | Patron: Taş Duvar | Bölüm tamam |
 | --- | --- | --- | --- |
-| ![Silme](docs/runclear.png) | ![Patron](docs/boss.png) | ![Bölüm tamam](docs/roundwon.png) | ![Klasik](docs/gameplay.png) |
+| ![Silme](docs/runclear.png) | ![Kurtarma](docs/rescue.png) | ![Patron](docs/boss.png) | ![Bölüm tamam](docs/roundwon.png) |
+
+| Yerleştir | Yerleştir: kombo | Klasik mod |
+| --- | --- | --- |
+| ![Yerleştir](docs/place.png) | ![Yerleştir kombo](docs/placeclear.png) | ![Klasik](docs/gameplay.png) |
 
 ## Nasıl oynanır
 
-**Macera:** 6 kat × 3 bölüm (Küçük, Büyük, Patron). Her bölümün bir **hedef
-puanı** ve **süresi** var. Süre dolmadan hedefe ulaşırsan bölümü kazanırsın;
+**Macera:** 6 kat × 3 bölüm (Küçük, Kurtarma, Patron). Her bölümün bir **hedefi**
+ve **süresi** var. Süre dolmadan hedefe ulaşırsan bölümü kazanırsın;
 ulaşamazsan ya da tahta taşarsa macera biter. 18 bölümün hepsini geçmek zaferdir.
 Macera her bölüm başında kaydedilir; ana menüden **Devam Et** ile sürdürülür.
+
+**Kurtarma bölümü:** tahta, altta dağınık bloklar ve 2×2 kafeslerle başlar.
+Kafesin bulunduğu bir satırı silince kafes kırılır, kuş uçup kurtulur (+1 altın).
+Bomba da kafes kırar. Kuş sayısı katla artar (2, 2, 3, 3, 4, 4); hepsini
+kurtarınca bölüm kazanılır.
 
 **Puan = çip × çarpan.** Satır silmek çip verir (1/2/3/4 satır: 100/300/500/800,
 art arda silmek kombo bonusu). Tılsımlar ve özel bloklar çipi ve çarpanı büyütür;
@@ -87,6 +103,12 @@ art arda silmek kombo bonusu). Tılsımlar ve özel bloklar çipi ve çarpanı b
 | Zaman Hırsızı | Hedefe erken ulaşınca kalan her 10 sn için +1 altın. | 5 | nadir |
 | Dürbün | Sisli patronda bile 2 parça görürsün; her silmede +20 çip. | 3 | yaygın |
 
+**Yerleştir modu:** süre ve düşme yok. Alttaki üç parçayı 8×8 tahtaya sürükle;
+dolan satır ve sütunlar kırılır. Puan: konan her kare 1 + silme puanı
+(1/2/3/4 çizgi: 100/300/600/1000…) × seri çarpanı. Üst üste silmek seriyi büyütür
+(her adım +0,5), 3 hamle silmezsen seri biter. Tahtayı tamamen temizlemek +1000.
+Elindeki hiçbir parça sığmazsa oyun biter; en iyi skor kaydedilir.
+
 **Klasik mod:** hedef ve dükkân olmadan sonsuz oyun; her 10 satırda seviye ve hız artar,
 en iyi skor kaydedilir.
 
@@ -126,8 +148,8 @@ Android geri tuşu oyunda duraklatır, panel açıkken ana menüye döner, ana m
 ## Menüler
 
 - **Ana menü:** Devam Et (kayıtlı macera varsa), Macera / Yeni Macera (eskisinin
-  üzerine yazmadan önce onay ister), Klasik Mod, Nasıl Oynanır, Ayarlar, Çıkış.
-  En iyi kat, zafer sayısı ve klasik rekor gösterilir.
+  üzerine yazmadan önce onay ister), Yerleştir, Klasik Mod, Nasıl Oynanır, Ayarlar, Çıkış.
+  En iyi kat, zafer sayısı, Yerleştir ve Klasik rekorları gösterilir.
 - **Ayarlar:** müzik, ses efektleri, hayalet parça, ekran sarsıntısı, titreşim,
   rekorları sıfırla (`user://save.cfg`).
 - **Harita:** bulunulan kat, üç bölümün hedef/süre/ödülü, patron kuralı, altın,
@@ -163,15 +185,16 @@ godot --headless --import                         # ilk sefer
 godot --headless --script res://tests/test_core.gd   # tahta, döndürme, puan, deste
 godot --headless --script res://tests/test_touch.gd  # dokunmatik düğmeler, paneller
 godot --headless --script res://tests/test_menu.gd   # ana menü
-godot --headless --script res://tests/test_run.gd    # macera: ekonomi, tılsımlar, patronlar, ekranlar
+godot --headless --script res://tests/test_run.gd    # macera: ekonomi, tılsımlar, patronlar, kurtarma, ekranlar
+godot --headless --script res://tests/test_place.gd  # Yerleştir: tahta, şekiller, sürükle-bırak, seri
 ```
 
 Ekran görüntüsü almak için (Linux'ta ekransız ortamda `xvfb-run` ile):
 
 ```bash
 godot --resolution 720x1280 --script res://tools/screenshot.gd -- $PWD/docs/run.png run --touch
-# sahneler: menu, howto, settings, map, shop, run, runclear, boss, roundwon,
-#           gameplay, clear, pause, gameover
+# sahneler: menu, howto, settings, map, shop, run, runclear, rescue, boss, roundwon,
+#           place, placeclear, gameplay, clear, pause, gameover
 ```
 
 ## Klasör yapısı
@@ -181,6 +204,7 @@ scenes/menu.tscn               Ana menü (açılış sahnesi)
 scenes/map.tscn                Macera haritası
 scenes/shop.tscn               Dükkân
 scenes/game.tscn               Oyun sahnesi (macera bölümü ya da klasik)
+scenes/place.tscn              Yerleştir modu
 scripts/game.gd                Oyun döngüsü, giriş, bölüm/patron kuralları
 scripts/game_view.gd           Tahta, paneller, efektler ve parçacık çizimi
 scripts/autoload/save_data.gd  Rekorlar ve ayarlar (kalıcı)
@@ -190,6 +214,11 @@ scripts/run/perk_db.gd         Tılsım listesi
 scripts/run/perk_effects.gd    Tılsım ve özel blok etkileri (puan kancası)
 scripts/run/boss_db.gd         Patron listesi
 scripts/run/card_db.gd         Dükkân kartları ve fiyatları
+scripts/place/                 Yerleştir: 8×8 tahta, şekiller, sürükle-bırak sahnesi
+scripts/fx/fx_layer.gd         Parçacık efektleri (kırılma, kıvılcım, patlama, konfeti,
+                               altın/kuş uçuşu, kombo yazıları)
+scripts/ui/art.gd              Üretilmiş görsellerin tek listesi
+scripts/ui/block_painter.gd    Çini karo, kafes ve hayalet çizimi
 scripts/ui/                    Menü, harita, dükkân, deste, paneller, düğmeler, tema
 scripts/core/                  Saf oyun mantığı (sahneden bağımsız, test edilebilir)
   board.gd                     Tahta, çarpışma, satır silme, taş sırası
@@ -198,10 +227,13 @@ scripts/core/                  Saf oyun mantığı (sahneden bağımsız, test e
   piece_bag.gd                 Deste: karıştırma, çekme, kart ekleme/çıkarma
   rotation_system.gd           Döndürme ve duvar tekmesi tabloları
   scoring.gd                   Çip × çarpan puanı, kombo, seviye
+art/                           Üretilmiş görseller (ahşap, karolar, efektler, arayüz)
+                               ve Baloo 2 yazı tipi (OFL)
 audio/                         Üretilmiş sesler (sfx/*.wav, music/*.ogg)
 tests/                         Otomatik testler
 tools/screenshot.gd            Ekran görüntüsü aracı
 tools/make_audio.py            Ses ve müzik üreticisi
+tools/make_art.py              Görsel üreticisi (numpy + Pillow)
 ```
 
 ## Yol haritası
@@ -214,3 +246,6 @@ tools/make_audio.py            Ses ve müzik üreticisi
       bomba, altın/kristal/cam bloklar
 - [x] **4. Adım — Patronlar ve cila:** 7 patron, özgün müzik ve ses efektleri,
       parçacıklar, ekran sarsıntısı
+- [x] **2.0 — Yeni görünüm:** ahşap ve çini karolar, CPUParticles2D ile kırılma
+      efektleri, kombo yazıları, altın uçuşu, konfeti; kafesli kuş kurtarma
+      bölümleri; sürükle-bırak Yerleştir modu

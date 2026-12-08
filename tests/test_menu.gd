@@ -41,6 +41,9 @@ func _initialize() -> void:
 	check(_find_button(menu._pages["main"], "MACERA") != null
 			or _find_button(menu._pages["main"], "YENİ MACERA") != null, "MACERA düğmesi olmalı")
 
+	check(_find_button(menu._pages["main"], "YERLEŞTİR") != null, "YERLEŞTİR düğmesi olmalı")
+	check(menu.has_method("_on_place") and ResourceLoader.exists(menu.PLACE_SCENE),
+			"YERLEŞTİR sahnesi olmalı")
 	var play := _find_button(menu._pages["main"], "KLASİK MOD")
 	check(play != null, "KLASİK MOD düğmesi olmalı")
 	play.pressed.emit()

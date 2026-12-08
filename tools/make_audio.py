@@ -237,6 +237,35 @@ def make_sfx():
     beat = thump(80, 50, 0.12, 1.0)
     s["heart"] = mix(beat, np.concatenate([np.zeros(int(0.18 * SR)), beat * 0.8]),
                      np.concatenate([np.zeros(int(0.35 * SR)), chime(81, 0.6, 0.5)]))
+    # Kuş cıvıltısı: iki hızlı yukarı kayan ıslık
+    def tweet(f0, f1, dur):
+        n = int(dur * SR)
+        vib = 1.0 + 0.03 * np.sin(2 * np.pi * 38 * t_axis(dur))
+        return sine(sweep(f0, f1, dur) * vib, dur) * env_ad(n, 0.004, curve=3)
+    s["bird"] = mix(tweet(2300, 3400, 0.09) * 0.6,
+                    np.concatenate([np.zeros(int(0.11 * SR)), tweet(2500, 3900, 0.12) * 0.6]),
+                    np.concatenate([np.zeros(int(0.26 * SR)), tweet(3600, 2600, 0.1) * 0.4]))
+    # Kombo: parlak iki nota + zil
+    s["combo"] = mix(arp([81, 86], 0.05, 0.3, lambda m, d: pluck(midi_hz(m), d, 0.9)),
+                     np.concatenate([np.zeros(int(0.08 * SR)), chime(93, 0.45, 0.45)]))
+    # Kırılma: cam/çini çatırtısı (yüksek frekanslı gürültü tıkırtıları + çınlama)
+    dur = 0.45
+    crunch = highpass(noise(dur), 2500) * env_ad(int(dur * SR), 0.001, curve=8)
+    rng_c = np.random.default_rng(11)
+    ticks = np.zeros(int(dur * SR))
+    for _ in range(14):
+        at = rng_c.uniform(0.0, 0.25)
+        f = rng_c.uniform(3000, 6500)
+        place(ticks, sine(f, 0.04) * env_ad(int(0.04 * SR), 0.0005, curve=10)
+              * rng_c.uniform(0.2, 0.5), at)
+    s["shatter"] = mix(crunch * 0.7, ticks, thump(160, 70, 0.12, 0.5))
+    # Ahşap "tok": kısa, rezonanslı
+    wood_n = int(0.12 * SR)
+    s["place"] = mix(sine(sweep(720, 520, 0.12), 0.12) * env_ad(wood_n, 0.001, curve=9),
+                     sine(1340, 0.12) * env_ad(wood_n, 0.001, curve=12) * 0.35,
+                     lowpass(noise(0.02), 4000) * env_ad(int(0.02 * SR), 0.0005) * 0.25)
+    s["pick"] = mix(blip(700, 1050, 0.05, 2, 0.35),
+                    sine(1800, 0.04) * env_ad(int(0.04 * SR), 0.001, curve=8) * 0.2)
     os.makedirs(SFX_DIR, exist_ok=True)
     for name, x in s.items():
         write_wav(os.path.join(SFX_DIR, name + ".wav"), normalize(fade(x), 0.8))

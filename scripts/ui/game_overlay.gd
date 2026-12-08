@@ -33,6 +33,7 @@ func _ready() -> void:
 	_root.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(580, 0)
+	panel.add_theme_stylebox_override("panel", UiTheme.dialog_box())
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 18)
@@ -66,7 +67,8 @@ func show_panel(
 		b.queue_free()
 	_buttons.clear()
 	for spec in buttons:
-		var b := UiTheme.make_button(spec[0])
+		var b := (UiTheme.make_primary_button(spec[0]) if _buttons.is_empty()
+				else UiTheme.make_button(spec[0]))
 		var action: Callable = spec[1]
 		b.pressed.connect(func() -> void:
 			Audio.play(&"click")

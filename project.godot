@@ -11,10 +11,10 @@ config_version=5
 [application]
 
 config/name="Blok Destesi"
-config/version="1.0.0"
+config/version="2.0.0"
 config/description="Roguelike düşen blok bulmaca oyunu."
 run/main_scene="res://scenes/menu.tscn"
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/quit_on_go_back=false
 

@@ -29,6 +29,10 @@ func _initialize() -> void:
 		_save(out)
 		return
 
+	if scenario in ["place", "placeclear"]:
+		await _shot_place(out, scenario)
+		return
+
 	var run: Node = root.get_node("Run")
 	if scenario in ["map", "shop"]:
 		_setup_run_state(run)
@@ -219,3 +223,52 @@ func _setup_rescue(game: Node2D) -> void:
 	game._free_bird(from)
 	v.burst_cell(Vector2i(4, 14), Color("d6aa46"), 10)
 	v.burst_cell(Vector2i(5, 14), Color("d6aa46"), 10)
+
+
+## Yerleştirme modu: dolu bir tahta, sürüklenen parça ve vurgulanan çizgi.
+func _shot_place(out: String, scenario: String) -> void:
+	var game: Node2D = load("res://scenes/place.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	var b: PlaceBoard = game.board
+	b.reset()
+	var cols := PlaceShapes.COLORS
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var pattern := [
+		"........",
+		"........",
+		"..##....",
+		".###..#.",
+		"####.###",
+		"##.#####",
+		"#######.",
+		"###.####",
+	]
+	for y in range(8):
+		for x in range(8):
+			if pattern[y][x] == "#":
+				b.set_cell(x, y, {"color": cols[rng.randi_range(0, cols.size() - 1)]})
+	game.score = 3460
+	game._score_shown = 3460
+	game.streak = 2
+	game.moves_since_clear = 1
+	game.hand[0] = {"shape": 1, "color": cols[2], "used": false}
+	game.hand[1] = {"shape": 21, "color": cols[4], "used": false}
+	game.hand[2] = {"shape": 10, "color": cols[6], "used": false}
+	if scenario == "place":
+		# Dikey 2'liyi (5,2) yerine sürüklüyor: 7. sütunu ve satırları tamamlıyor.
+		game.hand[0] = {"shape": 2, "color": cols[2], "used": false}
+		game._drag_slot = 0
+		game._drag_k = 1.0
+		var size := PlaceShapes.size_of(2)
+		var top_left: Vector2 = game._board_pos + Vector2(7, 6) * game._cell
+		game._drag_pos = top_left + Vector2(size.x * game._cell * 0.5,
+				size.y * game._cell + game.LIFT)
+	else:
+		game.hand[0] = {"shape": 2, "color": cols[2], "used": false}
+		game.place_piece(0, Vector2i(7, 6))
+		await create_timer(0.16).timeout
+	for _i in range(4):
+		await process_frame
+	_save(out)

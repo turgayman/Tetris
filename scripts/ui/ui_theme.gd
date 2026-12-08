@@ -89,6 +89,15 @@ static func card_box(highlight := false, danger := false) -> StyleBoxFlat:
 	return s
 
 
+## Oyun içi açılır panel (bölüm sonu, duraklatma): koyu ahşap, altın çerçeve.
+static func dialog_box() -> StyleBoxFlat:
+	var s := _box(Color("2a190e"), GOLD.darkened(0.1), 5, 30, 36)
+	s.shadow_color = Color(0, 0, 0, 0.55)
+	s.shadow_size = 24
+	s.shadow_offset = Vector2(0, 10)
+	return s
+
+
 ## Menülerde kullanılan büyük, dokunmaya uygun düğme (açık ahşap).
 static func make_button(text: String) -> Button:
 	var b := Button.new()

@@ -4,6 +4,7 @@ extends Control
 
 const GAME_SCENE := "res://scenes/game.tscn"
 const MAP_SCENE := "res://scenes/map.tscn"
+const PLACE_SCENE := "res://scenes/place.tscn"
 
 var _pages: Dictionary = {}  # ad -> Control
 var _current := ""
@@ -87,6 +88,9 @@ func _build_main() -> void:
 	_run_button.add_theme_font_size_override("font_size", 38)
 	_run_button.pressed.connect(_on_new_run)
 	box.add_child(_run_button)
+	var place := UiTheme.make_teal_button("YERLEŞTİR")
+	place.pressed.connect(_on_place)
+	box.add_child(place)
 	var classic := UiTheme.make_button("KLASİK MOD")
 	classic.pressed.connect(_on_classic)
 	box.add_child(classic)
@@ -114,8 +118,12 @@ func _build_howto() -> void:
 	text.add_theme_font_size_override("font_size", 22)
 	text.text = "\n".join([
 		"MACERA",
-		"Altı kat var, her katta üç bölüm: Küçük, Büyük ve Patron. Her bölümde süre "
-		+ "dolmadan HEDEF puana ulaş. Ulaşamazsan ya da tahta taşarsa macera biter.",
+		"Altı kat var, her katta üç bölüm: Küçük, Kurtarma ve Patron. Süre dolmadan "
+		+ "bölümün hedefini tamamla. Tamamlayamazsan ya da tahta taşarsa macera biter.",
+		"",
+		"KURTARMA",
+		"Tahtanın dibinde kafesli kuşlar var. Kafesin bulunduğu satırları sil, kafes "
+		+ "kırılsın ve kuş uçup kurtulsun. Her kuş +1 altın. Bomba da kafes kırar.",
 		"",
 		"DESTE",
 		"Parçalar senin destenden karıştırılarak gelir. Dükkândan yeni kartlar al "
@@ -137,6 +145,11 @@ func _build_howto() -> void:
 		"PATRONLAR",
 		"Her katın sonunda kuralları bozan bir patron var: taş duvarlar, yükselen "
 		+ "zemin, sis, kilitli tutma, daralan tahta...",
+		"",
+		"YERLEŞTİR",
+		"Düşme yok, süre yok: alttaki üç parçayı sürükleyip 8×8 tahtaya bırak. "
+		+ "Dolan satır ve sütunlar kırılır. Art arda silersen seri çarpanı büyür, "
+		+ "tahtayı tamamen temizlersen +1000. Hiçbir parça sığmazsa oyun biter.",
 		"",
 		"KLASİK MOD",
 		"Hedef ve dükkân olmadan sonsuz oyun: her 10 satırda hız artar.",
@@ -191,6 +204,11 @@ func _on_new_run() -> void:
 	get_tree().change_scene_to_file(MAP_SCENE)
 
 
+func _on_place() -> void:
+	Audio.play(&"click")
+	get_tree().change_scene_to_file(PLACE_SCENE)
+
+
 func _on_classic() -> void:
 	Audio.play(&"click")
 	Run.start_classic()
@@ -215,8 +233,10 @@ func _refresh() -> void:
 		stats.append("En iyi kat: %d/%d" % [mini(SaveData.best_floor, Run.FLOORS), Run.FLOORS])
 	if SaveData.runs_won > 0:
 		stats.append("Zafer: %d" % SaveData.runs_won)
+	if SaveData.place_best > 0:
+		stats.append("Yerleştir: %d" % SaveData.place_best)
 	if SaveData.best_score > 0:
-		stats.append("Klasik rekor: %d" % SaveData.best_score)
+		stats.append("Klasik: %d" % SaveData.best_score)
 	_best_label.text = "  ·  ".join(stats)
 	var saved := Run.has_saved_run()
 	_continue_button.visible = saved
@@ -230,7 +250,8 @@ func _refresh() -> void:
 		_reset_button.text = "Emin misin? Tekrar bas"
 	else:
 		_reset_button.text = "Rekorları sıfırla"
-	var has_record := SaveData.best_score > 0 or SaveData.best_floor > 0
+	var has_record := SaveData.best_score > 0 or SaveData.best_floor > 0 \
+			or SaveData.place_best > 0
 	_reset_button.disabled = not has_record and not _reset_armed
 
 

@@ -10,3 +10,4 @@ Thumbs.db
 
 # Dışa aktarım çıktıları
 build/
+__pycache__/

@@ -15,6 +15,7 @@ var sfx_enabled := true
 var best_floor := 0
 var runs_won := 0
 var runs_played := 0
+var place_best := 0
 
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func load_data() -> void:
 	best_floor = cfg.get_value("stats", "best_floor", 0)
 	runs_won = cfg.get_value("stats", "runs_won", 0)
 	runs_played = cfg.get_value("stats", "runs_played", 0)
+	place_best = cfg.get_value("stats", "place_best", 0)
 
 
 func save_data() -> void:
@@ -49,6 +51,7 @@ func save_data() -> void:
 	cfg.set_value("stats", "best_floor", best_floor)
 	cfg.set_value("stats", "runs_won", runs_won)
 	cfg.set_value("stats", "runs_played", runs_played)
+	cfg.set_value("stats", "place_best", place_best)
 	cfg.save(PATH)
 
 
@@ -71,7 +74,17 @@ func record_run(reached_floor: int, won: bool) -> void:
 	save_data()
 
 
+## Yerleştirme modu bitince çağrılır. Yeni rekorsa true döner.
+func submit_place_score(score: int) -> bool:
+	var record := score > place_best
+	if record:
+		place_best = score
+	save_data()
+	return record
+
+
 func reset_best() -> void:
+	place_best = 0
 	best_score = 0
 	best_floor = 0
 	runs_won = 0

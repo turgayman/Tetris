@@ -145,7 +145,8 @@ func _row(icon: Control, title: String, desc: String, button: Button) -> Control
 	button.custom_minimum_size = Vector2(150, 80)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_font_size_override("font_size", 26)
+	button.add_theme_constant_override("outline_size", 5)
 	h.add_child(button)
 	return panel
 
