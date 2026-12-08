@@ -100,7 +100,7 @@ func _floor_dots() -> Control:
 		elif f == Run.floor_num:
 			dot.color = UiTheme.GOLD.darkened(0.2).lerp(Color.WHITE, 0.2)
 		else:
-			dot.color = Color("2c3046")
+			dot.color = Color(0, 0, 0, 0.4)
 		row.add_child(dot)
 	return row
 
@@ -110,11 +110,7 @@ func _round_card(r: int) -> Control:
 	var current := r == Run.round_idx
 	var done := r < Run.round_idx
 	var is_boss := r == 2
-	var border := UiTheme.GOLD if current else Color("3a3a4a")
-	if is_boss:
-		border = Color("c94c6d") if current else Color("6b2d3d")
-	var style := UiTheme._box(Color("1b1d2a") if current else Color("15161f"), border,
-			4 if current else 2, 18, 18)
+	var style := UiTheme.card_box(current, is_boss)
 	panel.add_theme_stylebox_override("panel", style)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
@@ -139,8 +135,18 @@ func _round_card(r: int) -> Control:
 
 	var details := Label.new()
 	var t := Run.time_for(r)
-	details.text = "Hedef %d   ·   Süre %d:%02d   ·   Ödül %d altın" % [
-		Run.target_for(Run.floor_num, r), floori(t / 60.0), int(t) % 60, Run.ROUND_REWARD[r]]
+	var goal := "Hedef %d" % Run.target_for(Run.floor_num, r)
+	if Run.round_kind(r) == "rescue":
+		goal = "%d kuşu kurtar" % Run.birds_for(Run.floor_num)
+		var bird := TextureRect.new()
+		bird.texture = Art.BIRD_A
+		bird.custom_minimum_size = Vector2(44, 44)
+		bird.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bird.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		head.add_child(bird)
+		head.move_child(bird, 0)
+	details.text = "%s   ·   Süre %d:%02d   ·   Ödül %d altın" % [
+		goal, floori(t / 60.0), int(t) % 60, Run.ROUND_REWARD[r]]
 	details.add_theme_font_size_override("font_size", 20)
 	details.add_theme_color_override("font_color", UiTheme.TEXT if current else UiTheme.TEXT_DIM)
 	v.add_child(details)

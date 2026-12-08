@@ -6,7 +6,8 @@ extends Node
 const SFX := [
 	&"move", &"rotate", &"lock", &"drop", &"hold", &"clear", &"clear4", &"level",
 	&"coin", &"buy", &"error", &"click", &"bomb", &"tick", &"target", &"win",
-	&"victory", &"gameover", &"rise", &"heart",
+	&"victory", &"gameover", &"rise", &"heart", &"bird", &"combo", &"shatter", &"place",
+	&"pick",
 ]
 const MUSIC := [&"menu", &"game"]
 const POOL_SIZE := 10

@@ -24,6 +24,7 @@ const SOFT_DROP_FACTOR := 20.0
 const LOCK_DELAY := 0.5
 const MAX_LOCK_RESETS := 15
 const LINE_CLEAR_DELAY := 0.25
+const WIN_DELAY := 1.1  ## Bölüm kazanılınca panelden önce kutlama süresi
 
 const KEYMAP := {
 	&"move_left": [KEY_LEFT, KEY_A],
@@ -69,6 +70,10 @@ var mods: Dictionary = {}
 var money_earned := 0  ## Bu bölümde altın bloklardan kazanılan
 var round_floor := 1  ## Başlıkta gösterilen kat/bölüm (bölüm bitince Run ilerlese de)
 var round_name := ""
+var rescue_total := 0  ## Kurtarma bölümünde kurtarılacak kuş sayısı (0: puan bölümü)
+var rescued := 0
+var _pending_cages: Dictionary = {}  # kafes kimliği -> ekran konumu (satır silinince açılır)
+var _win_pending := false
 var _rise_timer := 0.0
 var _target_reached := false
 var _last_tick := -1
@@ -162,6 +167,8 @@ func new_game() -> void:
 	hold_id = &""
 	hold_used = false
 	_clearing_rows.clear()
+	_pending_cages.clear()
+	_win_pending = false
 	_view.clear_effects()
 	_das_dir = 0
 	_touch_index = -1
@@ -183,6 +190,8 @@ func _setup_classic() -> void:
 	scoring.drop_points = true
 	scoring.speed_level = 0.0
 	scoring.speed_factor = 1.0
+	rescue_total = 0
+	rescued = 0
 
 
 func _setup_round() -> void:
@@ -214,6 +223,12 @@ func _setup_round() -> void:
 	if boss == &"tas_duvar":
 		for _i in range(4):
 			_push_stone_row()
+	rescue_total = 0
+	rescued = 0
+	if Run.current_kind() == "rescue":
+		rescue_total = Run.birds_for(Run.floor_num)
+		target = 0
+		_prefill_rescue(Run.prefill_rows_for(Run.floor_num), rescue_total)
 	Run.save_run()
 
 
@@ -329,12 +344,11 @@ func _update_clearing(delta: float) -> void:
 		return
 	board.remove_rows(_clearing_rows)
 	_clearing_rows.clear()
+	_open_pending_cages()
 	if boss == &"dar":
 		_fill_walls()
-	if board.count_cells_except(&"wall") == 0:
-		_view.add_popup("TAHTA TEMİZ!", _board_rect.get_center(), UiTheme.GOLD, 30)
 	if _target_reached:
-		_round_won()
+		_celebrate_win()
 		return
 	state = State.PLAYING
 	_spawn_next()
@@ -469,6 +483,7 @@ func _hard_drop() -> void:
 	var dist := drop_distance()
 	piece.position.y += dist
 	scoring.add_hard_drop(dist)
+	_view.add_drop_trail(piece.world_cells(), dist, piece.def.color)
 	_view.add_shake(4.0)
 	SaveData.vibrate(15)
 	Audio.play(&"drop")
@@ -524,6 +539,7 @@ func _lock_piece() -> void:
 	var def := piece.def
 	var data := {"color": def.color, "piece": def.id, "tags": def.tags.duplicate()}
 	board.place(piece.local_cells(), piece.position, data)
+	_landing_dust(cells)
 	var was_held := hold_used
 	hold_used = false
 	piece = null
@@ -546,11 +562,12 @@ func _lock_piece() -> void:
 	if full.is_empty():
 		scoring.register_lock(0)
 		if _target_reached:
-			_round_won()  # Bomba hedefe ulaştırdı.
+			_celebrate_win()  # Bomba hedefe ulaştırdı ya da son kuşu kurtardı.
 			return
 		_spawn_next()
 		return
 
+	_collect_cages(full)
 	var result := scoring.register_lock(full.size(), _clear_context(full, def.id, was_held))
 	_clearing_rows = full
 	_clear_timer = LINE_CLEAR_DELAY
@@ -613,10 +630,9 @@ func _on_lines_cleared(result: Dictionary, rows: Array[int]) -> void:
 		if money > 0:
 			money_earned += money
 			Run.money += money
-			_view.add_popup("+%d altın" % money, pos + Vector2(0, -30), Color("e8b931"), 22)
-			Audio.play(&"coin")
+			_fly_coins(pos, money)
 		Run.best_clear = maxi(Run.best_clear, result["total"])
-		if scoring.score >= target and not _target_reached:
+		if rescue_total == 0 and scoring.score >= target and not _target_reached:
 			_target_reached = true
 			Audio.play(&"target")
 	else:
@@ -627,6 +643,7 @@ func _on_lines_cleared(result: Dictionary, rows: Array[int]) -> void:
 			_view.add_popup("Seviye %d" % scoring.level, Vector2(pos.x, _origin.y + 120),
 					Color("3d9ebd"), 28)
 			Audio.play(&"level")
+	_praise(result)
 
 
 ## Bomba: kilitlendiği yerin çevresini patlatır. Duvarlar etkilenmez.
@@ -635,6 +652,7 @@ func _explode(bomb_cells: Array[Vector2i]) -> void:
 	var chips_each: int = mods.get("bomb_chips", 10)
 	var destroyed := 0
 	var centers: Array[Vector2] = []
+	var cage_hits: Dictionary = {}
 	for c in bomb_cells:
 		centers.append(_cell_to_screen(c) + Vector2(_cell, _cell) * 0.5)
 		for dy in range(-radius, radius + 1):
@@ -643,6 +661,8 @@ func _explode(bomb_cells: Array[Vector2i]) -> void:
 				var cell: Variant = board.get_cell(p.x, p.y)
 				if cell == null or (cell["tags"] as Array).has(&"wall"):
 					continue
+				if (cell["tags"] as Array).has(&"cage"):
+					cage_hits[cell.get("cage", 0)] = _cell_to_screen(p) + Vector2(_cell, _cell) * 0.5
 				board.set_cell(p.x, p.y, null)
 				_view.burst_cell(p, cell["color"])
 				destroyed += 1
@@ -652,8 +672,12 @@ func _explode(bomb_cells: Array[Vector2i]) -> void:
 	SaveData.vibrate(60)
 	Audio.play(&"bomb")
 	for center in centers:
-		_view.add_popup("BOM! +%d" % points, center, Color("e07a5f"), 26)
-	if run_mode and scoring.score >= target and not _target_reached:
+		_view.fx.explosion(center, _cell)
+		_view.add_popup("BOM! +%d" % points, center, Color("ff9a6b"), 30)
+	for id in cage_hits:
+		_remove_cage_cells(id)
+		_free_bird(cage_hits[id])
+	if run_mode and rescue_total == 0 and scoring.score >= target and not _target_reached:
 		_target_reached = true
 
 
@@ -701,6 +725,174 @@ func _fill_walls() -> void:
 # Bitişler
 # =============================================================================
 
+## Kurtarma bölümü: alttaki satırlar rastgele dolar, aralarına kafesli kuşlar
+## gömülür. Her satırda en az bir boşluk kalır ki hiçbiri kendiliğinden dolu olmasın.
+func _prefill_rescue(rows: int, cages: int) -> void:
+	var colors: Array[Color] = []
+	for id in PieceLibrary.standard_ids():
+		colors.append(PieceLibrary.get_def(id).color)
+	var top := Board.HEIGHT - rows
+	for y in range(top, Board.HEIGHT):
+		var holes := [randi_range(0, Board.WIDTH - 1)]
+		if randf() < 0.45:
+			holes.append(randi_range(0, Board.WIDTH - 1))
+		for x in range(Board.WIDTH):
+			if x in holes:
+				board.set_cell(x, y, null)
+			else:
+				board.set_cell(x, y, {"color": colors[randi() % colors.size()], "piece": &"junk",
+						"tags": []})
+	# Kafesler: üst üste binmeyen 2×2 yerler; en üst dolu satırdan bir aşağıdan başlar.
+	var placed: Array[Rect2i] = []
+	var tries := 0
+	while placed.size() < cages and tries < 200:
+		tries += 1
+		var r := Rect2i(randi_range(0, Board.WIDTH - 2), randi_range(top + 1, Board.HEIGHT - 2),
+				2, 2)
+		var ok := true
+		for other in placed:
+			if other.grow(1).intersects(r):
+				ok = false
+				break
+		if not ok:
+			continue
+		placed.append(r)
+		var id := placed.size()
+		for part in range(4):
+			var p := r.position + Vector2i(part % 2, part / 2)
+			board.set_cell(p.x, p.y, {"color": Color("d6aa46"), "piece": &"cage",
+					"tags": [&"cage"], "cage": id, "part": part})
+	# Kafes yerleşince dolan satır kalmasın: kafes olmayan bir kareyi boşalt.
+	for y in board.full_rows():
+		var candidates: Array[int] = []
+		for x in range(Board.WIDTH):
+			var cell: Variant = board.get_cell(x, y)
+			if not (cell["tags"] as Array).has(&"cage"):
+				candidates.append(x)
+		board.set_cell(candidates[randi() % candidates.size()], y, null)
+	rescue_total = placed.size()
+
+
+## Silinecek satırlardaki kafesleri not eder (satırlar silinince açılırlar).
+func _collect_cages(rows: Array[int]) -> void:
+	for r in rows:
+		for x in range(Board.WIDTH):
+			var cell: Variant = board.get_cell(x, r)
+			if cell == null or not (cell["tags"] as Array).has(&"cage"):
+				continue
+			var id: int = cell.get("cage", 0)
+			if not _pending_cages.has(id):
+				_pending_cages[id] = _cage_center(id)
+
+
+func _cage_center(id: int) -> Vector2:
+	var sum := Vector2.ZERO
+	var n := 0
+	for y in range(Board.HEIGHT):
+		for x in range(Board.WIDTH):
+			var cell: Variant = board.get_cell(x, y)
+			if cell != null and cell.get("cage", -1) == id:
+				sum += _cell_to_screen(Vector2i(x, y)) + Vector2(_cell, _cell) * 0.5
+				n += 1
+	return sum / maxi(n, 1)
+
+
+func _open_pending_cages() -> void:
+	for id in _pending_cages:
+		_remove_cage_cells(id)
+		_free_bird(_pending_cages[id])
+	_pending_cages.clear()
+
+
+## Kafesin kalan parçalarını kırar.
+func _remove_cage_cells(id: int) -> void:
+	for y in range(Board.HEIGHT):
+		for x in range(Board.WIDTH):
+			var cell: Variant = board.get_cell(x, y)
+			if cell != null and cell.get("cage", -1) == id:
+				board.set_cell(x, y, null)
+				_view.burst_cell(Vector2i(x, y), Color("d6aa46"), 6)
+
+
+func _free_bird(from: Vector2) -> void:
+	rescued += 1
+	money_earned += 1
+	Run.money += 1
+	Audio.play(&"bird")
+	SaveData.vibrate(40)
+	_view.add_popup("KURTARILDI!", from + Vector2(0, -_cell), Color("8fdcf0"), 30)
+	_view.fx.fly_bird(from, _view.rescue_anchor(), _cell * 1.6, func() -> void:
+		Audio.play(&"coin")
+		_view.pulse_money()
+	)
+	if rescued >= rescue_total and not _target_reached:
+		_target_reached = true
+		Audio.play(&"target")
+
+
+func _fly_coins(from: Vector2, amount: int) -> void:
+	_view.add_popup("+%d altın" % amount, from + Vector2(0, -34), Color("ffd25e"), 26)
+	_view.fx.coins(from, _view.money_anchor(), amount, func() -> void:
+		Audio.play(&"coin")
+		_view.pulse_money()
+	)
+
+
+## Satır silmede büyük övgü afişi: kombo, üçlü/dörtlü, tahta temiz.
+func _praise(result: Dictionary) -> void:
+	var lines: int = result["lines"]
+	var combo: int = result["combo"]
+	var pos := Vector2(_board_rect.get_center().x, _origin.y + _board_rect.size.y * 0.34)
+	var words := ["", "", "GÜZEL!", "HARİKA!", "MUHTEŞEM!"]
+	var word: String = words[mini(lines, 4)]
+	if result.get("perfect", false):
+		_view.add_banner("TAHTA TEMİZ!", pos, Color("ffd25e"), 62, "MÜKEMMEL")
+		_view.fx.confetti(Rect2(_board_rect.position, _board_rect.size), 60)
+	elif combo >= 2:
+		var col := Color("5fd0c8") if combo < 4 else Color("ff9a3c")
+		_view.add_banner("KOMBO %d" % combo, pos, col, 58 + mini(combo, 8) * 3, word)
+		Audio.play(&"combo", 1.0 + 0.05 * mini(combo, 10))
+	elif lines >= 3:
+		_view.add_banner(word, pos, Color("ffd25e") if lines >= 4 else Color("ff9a6b"), 60)
+
+
+## Parça oturunca alt kenarından toz kalkar.
+func _landing_dust(cells: Array[Vector2i]) -> void:
+	var bottom := -1
+	for c in cells:
+		bottom = maxi(bottom, c.y)
+	var min_x := 99
+	var max_x := -99
+	for c in cells:
+		if c.y == bottom:
+			min_x = mini(min_x, c.x)
+			max_x = maxi(max_x, c.x)
+	if bottom < Board.HIDDEN_ROWS:
+		return
+	var y := _row_to_screen_y(bottom) + _cell
+	var x0 := _origin.x + min_x * _cell
+	var w := (max_x - min_x + 1) * _cell
+	_view.fx.dust(Vector2(x0 + w * 0.5, y), w)
+
+
+## Bölüm kazanıldı: konfeti ve afiş, kısa bir süre sonra ödül paneli.
+func _celebrate_win() -> void:
+	if _win_pending:
+		return
+	_win_pending = true
+	state = State.ROUND_WON
+	piece = null
+	_touch_index = -1
+	_update_controls_visibility()
+	var title := "PATRON YENİLDİ!" if Run.is_boss_round() else "BÖLÜM TAMAM!"
+	_view.add_banner(title, _board_rect.get_center() - Vector2(0, 60), Color("8fd694"), 58)
+	_view.fx.confetti(Rect2(Vector2(0, -10), get_viewport_rect().size), 110)
+	Audio.play(&"win")
+	await get_tree().create_timer(WIN_DELAY).timeout
+	if is_inside_tree() and state == State.ROUND_WON and _win_pending:
+		_round_won()
+
+
 ## Tahta taştı. Macerada Yedek Kalp varsa bir kez kurtarır.
 func _top_out() -> void:
 	if state == State.GAME_OVER or state == State.ROUND_WON:
@@ -714,7 +906,7 @@ func _top_out() -> void:
 				if cell != null and not (cell["tags"] as Array).has(&"wall"):
 					_view.burst_cell(Vector2i(x, y), cell["color"])
 					board.set_cell(x, y, null)
-		_view.add_popup("YEDEK KALP!", _board_rect.get_center(), Color("c94c6d"), 34)
+		_view.add_banner("YEDEK KALP!", _board_rect.get_center(), Color("ff7b8b"), 54)
 		Audio.play(&"heart")
 		piece = null
 		state = State.PLAYING
@@ -751,8 +943,8 @@ func _round_failed(reason: String) -> void:
 	var reached := Run.floor_num
 	var won_rounds := Run.rounds_won
 	Run.fail_run(scoring.score)
-	var info := "%s\n\nKat %d · %d bölüm kazandın\nSkor: %d / %d" % [
-		reason, reached, won_rounds, scoring.score, target]
+	var info := "%s\n\nKat %d · %d bölüm kazandın\n%s" % [
+		reason, reached, won_rounds, _goal_text()]
 	_overlay.show_panel("MACERA BİTTİ", Color("c94c6d"), info, "",
 			[["YENİ MACERA", _new_run], ["ANA MENÜ", go_to_menu]])
 	_update_controls_visibility()
@@ -765,7 +957,7 @@ func _round_won() -> void:
 	SaveData.vibrate(80)
 	var was_boss := Run.is_boss_round()
 	var rewards := Run.round_rewards(time_left)
-	var lines: PackedStringArray = ["Skor: %d / %d" % [scoring.score, target], ""]
+	var lines: PackedStringArray = [_goal_text(), ""]
 	var total := 0
 	for r in rewards:
 		lines.append("+%d altın  %s" % [r["amount"], r["text"]])
@@ -780,13 +972,20 @@ func _round_won() -> void:
 		_overlay.show_panel("ZAFER!", UiTheme.GOLD, info, "MACERA TAMAMLANDI",
 				[["YENİ MACERA", _new_run], ["ANA MENÜ", go_to_menu]])
 	else:
-		Audio.play(&"win")
+		if not _win_pending:
+			Audio.play(&"win")
 		lines.append("")
 		lines.append("Toplam: %d altın" % Run.money)
 		var title := "PATRON YENİLDİ!" if was_boss else "BÖLÜM TAMAM!"
 		_overlay.show_panel(title, Color("81b29a"), "\n".join(lines), "+%d altın" % total,
 				[["DÜKKÂNA GİT", _go_to_shop]])
 	_update_controls_visibility()
+
+
+func _goal_text() -> String:
+	if rescue_total > 0:
+		return "Kurtarılan kuş: %d / %d" % [rescued, rescue_total]
+	return "Skor: %d / %d" % [scoring.score, target]
 
 
 func _new_run() -> void:

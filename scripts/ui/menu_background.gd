@@ -10,6 +10,7 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_rng.randomize()
 	# İlk karede ekran boş görünmesin diye parçaları ekrana dağıtarak başla.
 	for _i in range(PIECE_COUNT):
@@ -39,12 +40,14 @@ func _new_piece(y_ratio: float) -> Dictionary:
 		"rot": _rng.randi_range(0, 3),
 		"angle": _rng.randf_range(-0.3, 0.3),
 		"spin": _rng.randf_range(-0.15, 0.15),
-		"alpha": remap(cell, 18.0, 40.0, 0.12, 0.3),
+		"alpha": remap(cell, 18.0, 40.0, 0.35, 0.75),
 	}
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
+	draw_texture_rect(Art.WOOD_DARK, Rect2(Vector2.ZERO, size), true)
+	# Kenarlara doğru koyulaşan hafif gölge (vinyet)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.15))
 	for p in _pieces:
 		var def := PieceLibrary.get_def(p["id"])
 		var pos := Vector2(p["x"], p["y"])

@@ -25,6 +25,7 @@ func _initialize() -> void:
 	await _test_timeout()
 	await _test_bomb()
 	await _test_heart()
+	await _test_rescue()
 	await _test_bosses()
 	await _test_quit_reverts()
 	await _test_screens()
@@ -251,6 +252,9 @@ func _test_round_flow() -> void:
 	check(game._target_reached, "hedefe ulaşıldı")
 	await create_timer(game.LINE_CLEAR_DELAY + 0.15).timeout
 	check(game.state == game.State.ROUND_WON, "bölüm kazanılmalı")
+	check(not game._overlay.is_open(), "panelden önce kutlama")
+	check(game._view.fx.active_count() > 0, "kırılma/konfeti efektleri oluşmalı")
+	await create_timer(game.WIN_DELAY + 0.2).timeout
 	check(game._overlay.title_text() == "BÖLÜM TAMAM!", "kazanma paneli")
 	check(run.round_idx == 1, "sonraki bölüme geçilmeli")
 	check(run.money > run.START_MONEY, "ödül altını eklenmeli")
@@ -311,6 +315,60 @@ func _test_heart() -> void:
 			"üst kısım temizlenip alt satırlar kalmalı")
 	game._top_out()
 	check(game.state == game.State.GAME_OVER, "ikinci taşmada macera biter")
+
+
+func _test_rescue() -> void:
+	run.start_new_run(91)
+	run.round_idx = 1
+	check(run.current_kind() == "rescue" and run.birds_for(1) == 2, "2. bölüm kurtarma")
+	check(run.birds_for(6) == 4 and run.prefill_rows_for(1) == 6, "kafes ve dolu satır sayıları")
+	var game := await _open_game()
+	check(game.rescue_total == 2 and game.rescued == 0, "kurtarılacak 2 kuş")
+	var cages := {}
+	for y in range(Board.HEIGHT):
+		for x in range(Board.WIDTH):
+			var c: Variant = game.board.get_cell(x, y)
+			if c != null and (c["tags"] as Array).has(&"cage"):
+				if not cages.has(c["cage"]):
+					cages[c["cage"]] = []
+				cages[c["cage"]].append(Vector2i(x, y))
+	check(cages.size() == 2, "tahtada 2 kafes")
+	for id in cages:
+		check(cages[id].size() == 4, "kafes 2×2 kaplar")
+	check(game.board.full_rows().is_empty(), "başlangıçta dolu satır olmamalı")
+	check(game.board.count_cells_except(&"wall") > Board.WIDTH * 4, "alt satırlar dolu")
+	var ids: Array = cages.keys()
+	var money_before: int = run.money
+	# Birinci kafes: satırı silinince açılır.
+	# Yalnızca birinci kafesin geçtiği bir satırı seç (ikisi aynı satırda olabilir).
+	var other_rows := {}
+	for p in cages[ids[1]]:
+		other_rows[p.y] = true
+	var row: int = -1
+	for p in cages[ids[0]]:
+		if not other_rows.has(p.y):
+			row = p.y
+	if row == -1:  # Aynı satırlardalar: ikincisini elle kaldırıp sayaçtan düş.
+		game._remove_cage_cells(ids[1])
+		game.rescue_total = 1
+		row = cages[ids[0]][0].y
+	game._collect_cages([row] as Array[int])
+	check(game._pending_cages.size() == 1, "silinen satırdaki kafes not edilir")
+	game._open_pending_cages()
+	check(game.rescued == 1 and run.money == money_before + 1, "kuş kurtarılır, +1 altın")
+	for p in cages[ids[0]]:
+		check(game.board.get_cell(p.x, p.y) == null, "kafesin tüm parçaları kırılır")
+	if game.rescue_total == 2:
+		check(not game._target_reached, "tek kuşla bölüm bitmez")
+		# İkinci kafes: bomba ile.
+		game._explode([cages[ids[1]][0]] as Array[Vector2i])
+	check(game.rescued == game.rescue_total and game._target_reached,
+			"son kuş kurtarılınca hedef tamam")
+	check(game._goal_text().begins_with("Kurtarılan kuş: %d / %d" % [game.rescued,
+			game.rescue_total]), "panel metni kuş sayısı")
+	game._celebrate_win()
+	await create_timer(game.WIN_DELAY + 0.2).timeout
+	check(game._overlay.title_text() == "BÖLÜM TAMAM!", "kurtarma bölümü kazanılır")
 
 
 func _test_bosses() -> void:

@@ -39,12 +39,16 @@ func _initialize() -> void:
 		_save(out)
 		return
 
-	var run_scenario: bool = scenario in ["run", "runclear", "boss", "roundwon"]
+	var run_scenario: bool = scenario in ["run", "runclear", "boss", "roundwon", "rescue"]
 	if run_scenario:
 		_setup_run_state(run)
 		if scenario == "boss":
 			run.round_idx = 2
 			run.bosses[run.floor_num - 1] = &"tas_duvar"
+		if scenario == "rescue":
+			run.floor_num = 3
+		else:
+			run.round_idx = 0 if scenario != "boss" else 2
 	else:
 		run.start_classic()
 	var game: Node2D = load("res://scenes/game.tscn").instantiate()
@@ -54,10 +58,14 @@ func _initialize() -> void:
 	if "--touch" in args or OS.get_environment("SHOT_TOUCH") == "1":
 		game._touch_ui = true
 	game._layout()
-	if run_scenario:
+	if scenario == "rescue":
+		_setup_rescue(game)
+	elif run_scenario:
 		_setup_run(game, scenario)
 	else:
 		_setup(game, scenario)
+	if scenario in ["clear", "runclear", "rescue"]:
+		await create_timer(0.32).timeout  # Parçacıklar ve afiş açılsın.
 	if scenario in ["pause", "gameover", "roundwon"]:
 		# Panel düğmelerinin kilidi açılsın.
 		await create_timer(game._overlay.INPUT_GUARD + 0.1).timeout
@@ -118,10 +126,9 @@ func _setup(game: Node2D, scenario: String) -> void:
 			game._clearing_rows = rows
 			game._clear_timer = 0.18
 			var center := Vector2(game._board_rect.get_center().x, game._row_to_screen_y(20))
-			game._view.add_popup("DÖRTLÜ!  +3200", center, Color("c9a227"), 34)
-			game._view.add_popup("Kombo x3", center + Vector2(0, 30), Color("81b29a"), 18)
-			for p in game._view._popups:
-				p["t"] = 0.8
+			game._view.burst_rows(rows)
+			game._view.add_popup("DÖRTLÜ!  +3200", center, Color("ffd25e"), 34)
+			game._view.add_banner("MUHTEŞEM!", center - Vector2(0, 260), Color("ffd25e"), 60)
 		"pause":
 			game.piece = ActivePiece.new(PieceLibrary.get_def(&"T"), Vector2i(3, 7))
 			game._pause()
@@ -185,13 +192,13 @@ func _setup_run(game: Node2D, scenario: String) -> void:
 			game._clear_timer = 0.18
 			var center := Vector2(game._board_rect.get_center().x, game._row_to_screen_y(20))
 			var v: Node = game._view
-			v.add_popup("ÜÇLÜ!  580 × 2", center, Color("f4ecd8"), 27)
-			v.add_popup("+1160", center + Vector2(0, 30), Color("c9a227"), 26)
-			v.add_popup("+2 altın", center + Vector2(0, -30), Color("e8b931"), 22)
-			v.add_popup("Midas +30", center + Vector2(0, 60), Color("8fdcf0"), 16)
-			v.add_popup("Billur +1 çarpan", center + Vector2(0, 82), Color("8fdcf0"), 16)
-			for p in v._popups:
-				p["t"] = 0.8
+			v.burst_rows(rows)
+			v.add_popup("ÜÇLÜ!  580 × 2", center, Color("fff4dc"), 30)
+			v.add_popup("+1160", center + Vector2(0, 36), Color("ffd25e"), 32)
+			v.add_popup("Midas +30", center + Vector2(0, 72), Color("8fdcf0"), 20)
+			v.add_popup("Billur +1 çarpan", center + Vector2(0, 98), Color("8fdcf0"), 20)
+			v.add_banner("KOMBO 3", center - Vector2(0, 280), Color("5fd0c8"), 64, "HARİKA!")
+			v.fx.coins(center, v.money_anchor(), 2)
 			v.flash_perk(&"midas")
 			v.flash_perk(&"billur")
 			game.scoring.score = 2020
@@ -199,3 +206,16 @@ func _setup_run(game: Node2D, scenario: String) -> void:
 			game.piece = null
 			game.scoring.score = game.target + 140
 			game._round_won()
+
+
+## Kurtarma bölümü: kafesler gömülü; birinin kurtuluş anı.
+func _setup_rescue(game: Node2D) -> void:
+	game.time_left = 84.0
+	game.scoring.score = 640
+	game.hold_id = &"I"
+	game.piece = ActivePiece.new(PieceLibrary.get_def(&"L"), Vector2i(4, 5))
+	var v: Node = game._view
+	var from := Vector2(game._board_rect.get_center().x, game._row_to_screen_y(14))
+	game._free_bird(from)
+	v.burst_cell(Vector2i(4, 14), Color("d6aa46"), 10)
+	v.burst_cell(Vector2i(5, 14), Color("d6aa46"), 10)

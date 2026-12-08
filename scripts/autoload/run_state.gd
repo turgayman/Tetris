@@ -8,11 +8,11 @@ extends Node
 
 const SAVE_PATH := "user://run.cfg"
 const FLOORS := 6
-const ROUND_NAMES := ["Küçük Bölüm", "Büyük Bölüm", "Patron"]
+const ROUND_NAMES := ["Küçük Bölüm", "Kurtarma", "Patron"]
 const TARGET_BASE := 500.0
 const TARGET_GROWTH := 1.6
 const TARGET_ROUND_MULT := [1.0, 1.5, 2.0]
-const ROUND_TIME := [90.0, 90.0, 105.0]
+const ROUND_TIME := [90.0, 120.0, 105.0]
 const ROUND_REWARD := [3, 4, 6]
 const START_MONEY := 4
 const MAX_PERKS := 5
@@ -103,6 +103,25 @@ func target_for(f: int, r: int) -> int:
 
 func current_target() -> int:
 	return target_for(floor_num, round_idx)
+
+
+## Bölüm türü: 2. bölüm "kurtarma" (kafesteki kuşları kurtar), diğerleri puan hedefli.
+func round_kind(r: int) -> String:
+	return "rescue" if r == 1 else "score"
+
+
+func current_kind() -> String:
+	return round_kind(round_idx)
+
+
+## Kurtarma bölümünde kafes sayısı: katlar ilerledikçe artar (2, 2, 3, 3, 4, 4).
+func birds_for(f: int) -> int:
+	return 2 + floori((f - 1) / 2.0)
+
+
+## Kurtarma bölümünde tahtanın altına önceden dolan satır sayısı.
+func prefill_rows_for(f: int) -> int:
+	return 6 + mini(f - 1, 4)
 
 
 func time_for(r: int) -> float:

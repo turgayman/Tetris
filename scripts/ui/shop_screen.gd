@@ -123,8 +123,7 @@ func _section(text: String) -> Label:
 ## Ortak satır kalıbı: solda resim, ortada ad + açıklama, sağda düğme.
 func _row(icon: Control, title: String, desc: String, button: Button) -> Control:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiTheme._box(Color("1b1d2a"), Color("3a3a4a"),
-			2, 16, 14))
+	panel.add_theme_stylebox_override("panel", UiTheme.card_box())
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
 	panel.add_child(h)

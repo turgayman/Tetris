@@ -5,31 +5,24 @@ extends Node2D
 ## (DAS) gibi tüm davranışlar klavyeyle birebir aynı çalışır ve çoklu dokunma
 ## (ör. sola basılıyken döndürmek) kendiliğinden desteklenir.
 ##
-## Görünüm `_draw()` ile çiziliyor; görsel dosyası gerekmiyor.
+## Görünüm: ahşap/şeker düğme dokuları (Art) üstüne `_draw()` ile simgeler.
 
-const COLOR_BG := Color("1b1d2a")
-const COLOR_BG_PRESSED := Color("2c3046")
-const COLOR_BORDER := Color("6b5a1f")
-const COLOR_BORDER_PRESSED := Color("c9a227")
-const COLOR_ICON := Color("f4ecd8")
-const COLOR_CAPTION := Color("8d8a9e")
+const COLOR_ICON := Color("fff4dc")
+const COLOR_SHADOW := Color(0.16, 0.08, 0.03, 0.75)
 
 var _buttons: Array[Dictionary] = []  # { "action", "icon", "caption", "rect", "node" }
-var _style := StyleBoxFlat.new()
-var _style_pressed := StyleBoxFlat.new()
+var _styles: Dictionary = {}  # tür -> [normal, basılı]
 var _font: Font
 
 
 func _ready() -> void:
-	_font = ThemeDB.fallback_font
-	for s in [_style, _style_pressed]:
-		s.set_corner_radius_all(18)
-		s.set_border_width_all(3)
-		s.anti_aliasing = true
-	_style.bg_color = COLOR_BG
-	_style.border_color = COLOR_BORDER
-	_style_pressed.bg_color = COLOR_BG_PRESSED
-	_style_pressed.border_color = COLOR_BORDER_PRESSED
+	_font = Art.FONT_BOLD
+	_styles = {
+		"wood": [Art.button_box(Art.UI_BTN), Art.button_box(Art.UI_BTN_PRESSED, true)],
+		"orange": [Art.button_box(Art.UI_BTN_PRIMARY),
+				Art.button_box(Art.UI_BTN_PRIMARY_PRESSED, true)],
+		"teal": [Art.button_box(Art.UI_BTN_TEAL), Art.button_box(Art.UI_BTN_TEAL_PRESSED, true)],
+	}
 
 
 func _process(_delta: float) -> void:
@@ -91,18 +84,29 @@ func _draw() -> void:
 	for b in _buttons:
 		var rect: Rect2 = b["rect"]
 		var pressed: bool = (b["node"] as TouchScreenButton).is_pressed()
-		if pressed:
-			rect = rect.grow(-3)
-		draw_style_box(_style_pressed if pressed else _style, rect)
+		var kind := "wood"
+		if b["action"] == &"hard_drop":
+			kind = "orange"
+		elif b["action"] == &"hold":
+			kind = "teal"
+		var styles: Array = _styles[kind]
+		draw_style_box(styles[1] if pressed else styles[0], rect)
 		var caption: String = b["caption"]
-		var icon_center := rect.get_center()
+		var icon_center := rect.get_center() + Vector2(0, -rect.size.y * 0.03)
+		if pressed:
+			icon_center.y += 4.0
 		if caption != "":
 			icon_center.y -= rect.size.y * 0.12
-			var fs := int(clampf(rect.size.y * 0.16, 14, 22))
-			draw_string(_font, Vector2(rect.position.x, rect.end.y - rect.size.y * 0.14),
-					caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, fs, COLOR_CAPTION)
+			var fs := int(clampf(rect.size.y * 0.17, 16, 26))
+			var cpos := Vector2(rect.position.x, rect.end.y - rect.size.y * 0.17 + (4 if pressed
+					else 0))
+			draw_string_outline(_font, cpos, caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, fs,
+					6, COLOR_SHADOW)
+			draw_string(_font, cpos, caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, fs,
+					COLOR_ICON)
 		var s := minf(rect.size.x, rect.size.y) * 0.22
-		_draw_icon(b["icon"], icon_center, s, COLOR_ICON if not pressed else Color.WHITE)
+		_draw_icon(b["icon"], icon_center + Vector2(0, 3), s, COLOR_SHADOW)
+		_draw_icon(b["icon"], icon_center, s, COLOR_ICON)
 
 
 func _draw_icon(icon: String, c: Vector2, s: float, color: Color) -> void:
