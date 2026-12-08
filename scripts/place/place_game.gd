@@ -40,6 +40,7 @@ var _overlay: CanvasLayer
 
 
 func _ready() -> void:
+	InputSetup.ensure()
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_panel_box = Art.box(Art.UI_PANEL, 40.0, 0.0)
 	_well_box = Art.box(Art.UI_WELL, 30.0, 0.0)
@@ -122,6 +123,8 @@ func _notification(what: int) -> void:
 			pause()
 		elif state == State.PAUSED:
 			resume()
+		elif state == State.GAME_OVER:
+			go_to_menu.call_deferred()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.PLAYING:
 		pause()
 

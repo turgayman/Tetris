@@ -121,7 +121,7 @@ func birds_for(f: int) -> int:
 
 ## Kurtarma bölümünde tahtanın altına önceden dolan satır sayısı.
 func prefill_rows_for(f: int) -> int:
-	return 6 + mini(f - 1, 4)
+	return 4 + mini(floori((f - 1) / 2.0), 2)
 
 
 func time_for(r: int) -> float:

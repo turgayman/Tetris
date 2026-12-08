@@ -321,7 +321,7 @@ func _test_rescue() -> void:
 	run.start_new_run(91)
 	run.round_idx = 1
 	check(run.current_kind() == "rescue" and run.birds_for(1) == 2, "2. bölüm kurtarma")
-	check(run.birds_for(6) == 4 and run.prefill_rows_for(1) == 6, "kafes ve dolu satır sayıları")
+	check(run.birds_for(6) == 4 and run.prefill_rows_for(1) == 4, "kafes ve dolu satır sayıları")
 	var game := await _open_game()
 	check(game.rescue_total == 2 and game.rescued == 0, "kurtarılacak 2 kuş")
 	var cages := {}
@@ -333,10 +333,17 @@ func _test_rescue() -> void:
 					cages[c["cage"]] = []
 				cages[c["cage"]].append(Vector2i(x, y))
 	check(cages.size() == 2, "tahtada 2 kafes")
+	var top_rows := {}
 	for id in cages:
 		check(cages[id].size() == 4, "kafes 2×2 kaplar")
+		var top_y := Board.HEIGHT
+		for p in cages[id]:
+			top_y = mini(top_y, p.y)
+		top_rows[top_y] = true
+		check(top_y >= Board.HEIGHT - run.prefill_rows_for(1), "kafes dolu satırların içinde")
+	check(top_rows.size() == cages.size(), "kafesler farklı derinliklerde (tek silme hepsini açmaz)")
 	check(game.board.full_rows().is_empty(), "başlangıçta dolu satır olmamalı")
-	check(game.board.count_cells_except(&"wall") > Board.WIDTH * 4, "alt satırlar dolu")
+	check(game.board.count_cells_except(&"wall") > Board.WIDTH * 3, "alt satırlar dolu")
 	var ids: Array = cages.keys()
 	var money_before: int = run.money
 	# Birinci kafes: satırı silinince açılır.

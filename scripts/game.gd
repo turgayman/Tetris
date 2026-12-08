@@ -26,18 +26,6 @@ const MAX_LOCK_RESETS := 15
 const LINE_CLEAR_DELAY := 0.25
 const WIN_DELAY := 1.1  ## Bölüm kazanılınca panelden önce kutlama süresi
 
-const KEYMAP := {
-	&"move_left": [KEY_LEFT, KEY_A],
-	&"move_right": [KEY_RIGHT, KEY_D],
-	&"soft_drop": [KEY_DOWN, KEY_S],
-	&"hard_drop": [KEY_SPACE],
-	&"rotate_cw": [KEY_UP, KEY_X, KEY_W],
-	&"rotate_ccw": [KEY_Z, KEY_Q],
-	&"hold": [KEY_C, KEY_SHIFT],
-	&"pause": [KEY_ESCAPE, KEY_P],
-	&"restart": [KEY_R],
-}
-
 const MENU_SCENE := "res://scenes/menu.tscn"
 const MAP_SCENE := "res://scenes/map.tscn"
 const SHOP_SCENE := "res://scenes/shop.tscn"
@@ -74,6 +62,7 @@ var rescue_total := 0  ## Kurtarma bölümünde kurtarılacak kuş sayısı (0: 
 var rescued := 0
 var _pending_cages: Dictionary = {}  # kafes kimliği -> ekran konumu (satır silinince açılır)
 var _win_pending := false
+var _pause_queued := false  ## Silme animasyonu sırasında basılan duraklat
 var _rise_timer := 0.0
 var _target_reached := false
 var _last_tick := -1
@@ -113,7 +102,7 @@ var _touch_moved := false
 
 func _ready() -> void:
 	_touch_ui = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
-	_setup_input()
+	InputSetup.ensure()
 	_view = GameView.new()
 	_view.game = self
 	add_child(_view)
@@ -169,6 +158,7 @@ func new_game() -> void:
 	_clearing_rows.clear()
 	_pending_cages.clear()
 	_win_pending = false
+	_pause_queued = false
 	_view.clear_effects()
 	_das_dir = 0
 	_touch_index = -1
@@ -236,9 +226,14 @@ func _setup_round() -> void:
 ## alttaki ◀ ▶ düğmelerini de tetiklerdi.
 func _update_controls_visibility() -> void:
 	_controls.visible = _touch_ui and (state == State.PLAYING or state == State.CLEARING)
+	_controls.set_disabled(&"hold", not hold_enabled)
+	_controls.set_disabled(&"rotate_ccw", not ccw_enabled)
 
 
 func _pause() -> void:
+	if state == State.CLEARING:
+		_pause_queued = true  # Satır silme bitince duraklar.
+		return
 	if state != State.PLAYING:
 		return
 	state = State.PAUSED
@@ -281,6 +276,8 @@ func _process(delta: float) -> void:
 			if state == State.PLAYING:
 				_update_playing(delta)
 		State.CLEARING:
+			if Input.is_action_just_pressed(&"pause"):
+				_pause()
 			_update_timer(delta)
 			if state == State.CLEARING:
 				_update_clearing(delta)
@@ -352,6 +349,9 @@ func _update_clearing(delta: float) -> void:
 		return
 	state = State.PLAYING
 	_spawn_next()
+	if _pause_queued:
+		_pause_queued = false
+		_pause()
 
 
 # =============================================================================
@@ -616,6 +616,9 @@ func _on_lines_cleared(result: Dictionary, rows: Array[int]) -> void:
 	var pos := Vector2(_board_rect.get_center().x, center_y)
 	var col := UiTheme.TEXT if lines < 4 else UiTheme.GOLD
 	if run_mode:
+		# Yazı yığını tahtanın altından taşmasın (en alt satırlar silinince).
+		var stack_h := 60.0 + (result["triggers"] as Array).size() * 22.0 + 20.0
+		pos.y = minf(pos.y, _board_rect.end.y - stack_h)
 		var mult: float = result["total_mult"]
 		var mult_txt := str(int(mult)) if is_equal_approx(mult, roundf(mult)) else "%.1f" % mult
 		_view.add_popup("%s  %d × %s" % [result["label"], result["chips"], mult_txt], pos, col,
@@ -732,9 +735,14 @@ func _prefill_rescue(rows: int, cages: int) -> void:
 	for id in PieceLibrary.standard_ids():
 		colors.append(PieceLibrary.get_def(id).color)
 	var top := Board.HEIGHT - rows
+	# Delikler çoğu zaman bir üstteki satırın deliğinin altına denk gelir: dikey
+	# kuyular oluşur, uzun parçayla birkaç satır birden açılabilir.
+	var well := randi_range(0, Board.WIDTH - 1)
 	for y in range(top, Board.HEIGHT):
-		var holes := [randi_range(0, Board.WIDTH - 1)]
-		if randf() < 0.45:
+		if randf() < 0.4:
+			well = randi_range(0, Board.WIDTH - 1)
+		var holes := [well]
+		if randf() < 0.25:
 			holes.append(randi_range(0, Board.WIDTH - 1))
 		for x in range(Board.WIDTH):
 			if x in holes:
@@ -742,19 +750,28 @@ func _prefill_rescue(rows: int, cages: int) -> void:
 			else:
 				board.set_cell(x, y, {"color": colors[randi() % colors.size()], "piece": &"junk",
 						"tags": []})
-	# Kafesler: üst üste binmeyen 2×2 yerler; en üst dolu satırdan bir aşağıdan başlar.
+	# Kafesler: üst üste binmeyen 2×2 yerler, yığının üst kısmında (birkaç silmeyle
+	# ulaşılabilsin diye en fazla 3 satır derinde başlar).
+	# Her kafes ayrı bir derinlikte durur ki tek silme hepsini birden açmasın;
+	# derinlikler üstten alta eşit aralıklı dağıtılır.
 	var placed: Array[Rect2i] = []
-	var tries := 0
-	while placed.size() < cages and tries < 200:
-		tries += 1
-		var r := Rect2i(randi_range(0, Board.WIDTH - 2), randi_range(top + 1, Board.HEIGHT - 2),
-				2, 2)
-		var ok := true
-		for other in placed:
-			if other.grow(1).intersects(r):
-				ok = false
+	for i in range(cages):
+		var y := top + roundi(float(i * mini(rows - 2, 3)) / maxf(cages - 1, 1))
+		y = clampi(y, top, Board.HEIGHT - 2)
+		var r := Rect2i()
+		var found := false
+		for attempt in range(80):
+			r = Rect2i(randi_range(0, Board.WIDTH - 2), y, 2, 2)
+			found = true
+			for other in placed:
+				# Önce arada boşluk bırakmayı dene; olmazsa yalnızca çakışmasın.
+				var probe := other.grow(1) if attempt < 60 else other
+				if probe.intersects(r):
+					found = false
+					break
+			if found:
 				break
-		if not ok:
+		if not found:
 			continue
 		placed.append(r)
 		var id := placed.size()
@@ -1029,11 +1046,22 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# Android geri tuşu: oyunda duraklatır, panel açıkken ana menüye döner.
-		if state == State.PAUSED or state == State.GAME_OVER:
+		# Bildirim tüm düğümlere dağıtılırken sahne değişmesin: bir sonraki kareye ertele.
+		_on_back.call_deferred()
+
+
+## Android geri tuşu: oyunda duraklatır, panel açıkken ana menüye döner.
+func _on_back() -> void:
+	if state == State.PAUSED or state == State.GAME_OVER:
+		go_to_menu()
+	elif state == State.PLAYING or state == State.CLEARING:
+		_pause()
+	elif state == State.ROUND_WON and _overlay.is_open():
+		# Bölüm sonu panelinde tek yol dükkân; zaferde ana menü.
+		if Run.victory:
 			go_to_menu()
-		elif state == State.PLAYING or state == State.CLEARING:
-			_pause()
+		else:
+			_go_to_shop()
 
 
 func _input(event: InputEvent) -> void:
@@ -1100,21 +1128,3 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 		_touch_moved = true
 	# Yukarı sürüklemeyi biriktirme; sadece fırlatma hızına bakıyoruz.
 	_touch_acc.y = maxf(_touch_acc.y, 0.0)
-
-
-# =============================================================================
-# Giriş
-# =============================================================================
-
-## Tuş atamalarını koddan kuruyoruz; project.godot'yu elle düzenlemeye gerek yok.
-## Editörde Proje Ayarları > Giriş Haritası'ndan aynı isimle eylem tanımlarsan
-## o öncelikli olur.
-func _setup_input() -> void:
-	for action: StringName in KEYMAP:
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		for key: Key in KEYMAP[action]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = key
-			InputMap.action_add_event(action, ev)

@@ -189,6 +189,15 @@ godot --headless --script res://tests/test_run.gd    # macera: ekonomi, tılsım
 godot --headless --script res://tests/test_place.gd  # Yerleştir: tahta, şekiller, sürükle-bırak, seri
 ```
 
+Uçtan uca tur: bir bot gerçek dokunuşlarla bütün düğmelere basar, Yerleştir'i,
+Klasik'i ve Macera'nın 18 bölümünü sonuna kadar oynar, her ekranın görüntüsünü alır;
+ekrandan taşan/üst üste binen düğmeleri ve motor hatalarını listeler:
+
+```bash
+xvfb-run godot --rendering-driver opengl3 --resolution 720x1560 \
+    --script res://tools/qa_tour.gd -- /tmp/qa      # ya da: ... /tmp/qa place
+```
+
 Ekran görüntüsü almak için (Linux'ta ekransız ortamda `xvfb-run` ile):
 
 ```bash
@@ -232,6 +241,7 @@ art/                           Üretilmiş görseller (ahşap, karolar, efektler
 audio/                         Üretilmiş sesler (sfx/*.wav, music/*.ogg)
 tests/                         Otomatik testler
 tools/screenshot.gd            Ekran görüntüsü aracı
+tools/qa_tour.gd               Uçtan uca test turu (bot oyuncu + ekran denetimi)
 tools/make_audio.py            Ses ve müzik üreticisi
 tools/make_art.py              Görsel üreticisi (numpy + Pillow)
 ```

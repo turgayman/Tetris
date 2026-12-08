@@ -43,7 +43,8 @@ func _notification(what: int) -> void:
 		if _deck_view != null and _deck_view.visible:
 			_deck_view.hide()
 		else:
-			_continue()
+			# Bildirim dağıtılırken sahne değişmesin: bir sonraki kareye ertele.
+			_continue.call_deferred()
 
 
 func _build() -> void:

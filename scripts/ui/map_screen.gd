@@ -23,7 +23,8 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_to_menu()
+		# Bildirim tüm düğümlere dağıtılırken sahne değişmesin: bir sonraki kareye ertele.
+		_to_menu.call_deferred()
 
 
 func _build() -> void:
@@ -38,6 +39,11 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", 16)
 	margin.add_child(box)
 
+	# Uzun ekranlarda boşluk yalnız ortada toplanmasın: üstte de biraz pay olsun.
+	var top_space := Control.new()
+	top_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	top_space.size_flags_stretch_ratio = 0.35
+	box.add_child(top_space)
 	box.add_child(UiTheme.make_label("MACERA", 22, UiTheme.TEXT_DIM))
 	box.add_child(UiTheme.make_label("KAT %d / %d" % [Run.floor_num, Run.FLOORS], 56,
 			UiTheme.GOLD, 10))

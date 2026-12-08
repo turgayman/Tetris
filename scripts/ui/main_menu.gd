@@ -32,7 +32,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	# Android geri tuşu: alt sayfadaysa ana menüye dön, ana menüdeyse çık.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_go_back()
+		# Bildirim tüm düğümlere dağıtılırken sahne değişmesin: bir sonraki kareye ertele.
+		_go_back.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -67,11 +68,12 @@ func _go_back() -> void:
 func _build_main() -> void:
 	var box := _page("main")
 	box.add_child(_spacer(1.0))
-	var title := UiTheme.make_label("BLOK", 112, UiTheme.GOLD, 14)
-	box.add_child(title)
-	var title2 := UiTheme.make_label("DESTESİ", 72, UiTheme.TEXT, 12)
-	title2.add_theme_constant_override("line_spacing", 0)
-	box.add_child(title2)
+	# İki satırlık başlık: yazı tipinin geniş satır yüksekliği aralarını açmasın.
+	var title_box := VBoxContainer.new()
+	title_box.add_theme_constant_override("separation", -46)
+	box.add_child(title_box)
+	title_box.add_child(UiTheme.make_label("BLOK", 112, UiTheme.GOLD, 14))
+	title_box.add_child(UiTheme.make_label("DESTESİ", 72, UiTheme.TEXT, 12))
 	box.add_child(UiTheme.make_label("roguelike blok bulmaca", 24, UiTheme.TEXT_DIM))
 	box.add_child(_spacer(0.25))
 	_best_label = UiTheme.make_label("", 24, UiTheme.GOLD.lightened(0.2), 6)
@@ -243,7 +245,7 @@ func _refresh() -> void:
 	if saved:
 		_continue_button.text = "DEVAM ET  (Kat %d)" % Run.floor_num
 	if _new_run_armed:
-		_run_button.text = "Eskisi silinsin mi? Tekrar bas"
+		_run_button.text = "Silinsin mi? Tekrar bas"
 	else:
 		_run_button.text = "YENİ MACERA" if saved else "MACERA"
 	if _reset_armed:

@@ -13,6 +13,8 @@ const COLOR_SHADOW := Color(0.16, 0.08, 0.03, 0.75)
 var _buttons: Array[Dictionary] = []  # { "action", "icon", "caption", "rect", "node" }
 var _styles: Dictionary = {}  # tür -> [normal, basılı]
 var _font: Font
+var _off_box := _make_off_box()
+var _disabled: Dictionary = {}  # eylem -> true (ör. Kelepçe patronunda TUT ve ters döndür)
 
 
 func _ready() -> void:
@@ -58,6 +60,26 @@ func build(area: Rect2, pause_rect: Rect2) -> void:
 		_add(&"pause", "pause", "", pause_rect)
 
 
+static func _make_off_box() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.04, 0.02, 0.62)
+	sb.set_corner_radius_all(26)
+	sb.anti_aliasing = true
+	return sb
+
+
+## Bir düğmeyi kapatır/açar: kapalı düğme soluk çizilir ve eylem göndermez.
+func set_disabled(action: StringName, value: bool) -> void:
+	if value:
+		_disabled[action] = true
+	else:
+		_disabled.erase(action)
+	for b in _buttons:
+		if b["action"] == action:
+			(b["node"] as TouchScreenButton).action = &"" if value else action
+	queue_redraw()
+
+
 ## Nokta bir düğmenin üstündeyse o düğmenin eylemini, değilse boş döndürür.
 func action_at(point: Vector2) -> StringName:
 	if not visible:
@@ -76,6 +98,8 @@ func _add(action: StringName, icon: String, caption: String, rect: Rect2) -> voi
 	node.position = rect.get_center()
 	node.action = action
 	node.passby_press = true  # Parmağı kaydırarak ◀'den ▶'ye geçebilmek için.
+	if _disabled.has(action):
+		node.action = &""
 	add_child(node)
 	_buttons.append({"action": action, "icon": icon, "caption": caption, "rect": rect, "node": node})
 
@@ -90,6 +114,8 @@ func _draw() -> void:
 		elif b["action"] == &"hold":
 			kind = "teal"
 		var styles: Array = _styles[kind]
+		if _disabled.has(b["action"]):
+			pressed = false
 		draw_style_box(styles[1] if pressed else styles[0], rect)
 		var caption: String = b["caption"]
 		var icon_center := rect.get_center() + Vector2(0, -rect.size.y * 0.03)
@@ -107,6 +133,9 @@ func _draw() -> void:
 		var s := minf(rect.size.x, rect.size.y) * 0.22
 		_draw_icon(b["icon"], icon_center + Vector2(0, 3), s, COLOR_SHADOW)
 		_draw_icon(b["icon"], icon_center, s, COLOR_ICON)
+		if _disabled.has(b["action"]):
+			# Kapalı düğme: koyu bir örtü ile soluklaştır.
+			draw_style_box(_off_box, rect)
 
 
 func _draw_icon(icon: String, c: Vector2, s: float, color: Color) -> void:

@@ -13,6 +13,7 @@ static var _confetti_colors: Gradient
 
 var _birds: Array[Sprite2D] = []
 var _time := 0.0
+var _last_banner: Node2D
 
 
 func _ready() -> void:
@@ -252,7 +253,14 @@ func popup(text: String, pos: Vector2, color: Color, size := 26, delay := 0.0) -
 
 ## Büyük afiş: "KOMBO x5", "MUHTEŞEM!" gibi. Esneyerek gelir, yükselip söner.
 func banner(text: String, pos: Vector2, color: Color, size := 64, sub := "") -> Node2D:
+	# Önceki yazı hâlâ ekrandaysa üst üste binmesin: hızla silinip kaybolur.
+	if is_instance_valid(_last_banner):
+		var old := _last_banner
+		var fade := old.create_tween()
+		fade.tween_property(old, "modulate:a", 0.0, 0.08)
+		fade.tween_callback(old.queue_free)
 	var root := Node2D.new()
+	_last_banner = root
 	root.position = pos
 	add_child(root)
 	var main := _label(text, size, color, 14)
